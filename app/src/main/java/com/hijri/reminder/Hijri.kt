@@ -42,15 +42,35 @@ object HijriEngine {
     val SACRED = setOf(1, 7, 11, 12)
     fun month(m: Int) = if (Lang.en) MONTHS_EN[m - 1] else MONTHS[m - 1]
 
+    /* ذاكرة مؤقتة: حساب التاريخ الهجري عبر ICU مكلف، فنحسب كل يوم مرة واحدة فقط */
+    private val cal by lazy {
+        IslamicCalendar().apply { calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMALQURA }
+    }
+    private val hCache = HashMap<Long, HDate>()
+    private val eCache = HashMap<Long, List<Event>>()
+    private val uCache = HashMap<String, List<Event>>()
+
     fun hijri(date: LocalDate, adj: Int = 0): HDate {
         val d = date.plusDays(adj.toLong())
-        val cal = IslamicCalendar()
-        cal.calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
-        cal.time = Date.from(d.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant())
-        return HDate(cal.get(IslamicCalendar.DAY_OF_MONTH), cal.get(IslamicCalendar.MONTH) + 1, cal.get(IslamicCalendar.YEAR))
+        val k = d.toEpochDay()
+        synchronized(hCache) {
+            hCache[k]?.let { return it }
+            cal.time = Date.from(d.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant())
+            val h = HDate(cal.get(IslamicCalendar.DAY_OF_MONTH), cal.get(IslamicCalendar.MONTH) + 1, cal.get(IslamicCalendar.YEAR))
+            hCache[k] = h
+            return h
+        }
     }
 
     fun eventsOn(date: LocalDate, adj: Int): List<Event> {
+        val k = date.toEpochDay() * 10 + (adj + 5)
+        synchronized(eCache) { eCache[k]?.let { return it } }
+        val r = computeEvents(date, adj)
+        synchronized(eCache) { eCache[k] = r }
+        return r
+    }
+
+    private fun computeEvents(date: LocalDate, adj: Int): List<Event> {
         val h = hijri(date, adj)
         val (d, m) = h.day to h.month
         val out = mutableListOf<Event>()
@@ -80,6 +100,14 @@ object HijriEngine {
         return out
     }
 
-    fun upcoming(from: LocalDate, days: Int, adj: Int, enabled: Set<Cat>): List<Event> =
-        (0 until days).flatMap { eventsOn(from.plusDays(it.toLong()), adj) }.filter { it.cat in enabled }
+    fun upcoming(from: LocalDate, days: Int, adj: Int, enabled: Set<Cat>): List<Event> {
+        val k = "$from|$days|$adj|${enabled.sorted()}"
+        synchronized(uCache) { uCache[k]?.let { return it } }
+        val r = (0 until days).flatMap { eventsOn(from.plusDays(it.toLong()), adj) }.filter { it.cat in enabled }
+        synchronized(uCache) { if (uCache.size > 20) uCache.clear(); uCache[k] = r }
+        return r
+    }
+
+    /** يُستدعى عند فتح التطبيق في الخلفية لتجهيز الذاكرة المؤقتة */
+    fun warmUp(adj: Int) { upcoming(LocalDate.now(), 400, adj, Cat.entries.toSet()) }
 }

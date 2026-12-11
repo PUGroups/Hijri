@@ -9,7 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,8 +83,8 @@ class MainActivity : ComponentActivity() {
         ReminderWorker.schedule(this)
         DhikrWorker.schedule(this)
         PrayerScheduler.scheduleNext(this)
-        Widgets.updateAll(this)
         val prefs = Prefs(this)
+        Thread { HijriEngine.warmUp(prefs.adj); Widgets.updateAll(this) }.start()
         Lang.load(prefs)
         setContent {
             var theme by remember { mutableIntStateOf(prefs.theme) }
@@ -112,30 +112,36 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun IslamicBackground() {
     val pal = LocalPal.current
-    Canvas(Modifier.fillMaxSize()) {
-        drawRect(Brush.verticalGradient(pal.bg))
-        drawRect(Brush.radialGradient(listOf(pal.gold.copy(alpha = .18f), Color.Transparent), Offset(size.width / 2, 0f), size.width))
+    Spacer(Modifier.fillMaxSize().drawWithCache {
         val step = 80.dp.toPx()
+        val pattern = Path()
+        val circles = ArrayList<Offset>()
         var y = 0f
         while (y < size.height + step) {
             var x = 0f
             while (x < size.width + step) {
                 val cx = x + step / 2; val cy = y + step / 2; val r = step * .32f
-                val p = Path()
                 for (i in 0 until 16) {
                     val a = Math.PI * i / 8
                     val rr = if (i % 2 == 0) r else r * .55f
                     val px = cx + (rr * Math.cos(a)).toFloat(); val py = cy + (rr * Math.sin(a)).toFloat()
-                    if (i == 0) p.moveTo(px, py) else p.lineTo(px, py)
+                    if (i == 0) pattern.moveTo(px, py) else pattern.lineTo(px, py)
                 }
-                p.close()
-                drawPath(p, pal.pattern, style = Stroke(1.2f))
-                drawCircle(pal.pattern, step * .12f, Offset(cx, cy), style = Stroke(1f))
+                pattern.close()
+                circles += Offset(cx, cy)
                 x += step
             }
             y += step
         }
-    }
+        val bg = Brush.verticalGradient(pal.bg)
+        val glow = Brush.radialGradient(listOf(pal.gold.copy(alpha = .18f), Color.Transparent), Offset(size.width / 2, 0f), size.width)
+        val stroke = Stroke(1.2f); val thin = Stroke(1f); val cr = step * .12f
+        onDrawBehind {
+            drawRect(bg); drawRect(glow)
+            drawPath(pattern, pal.pattern, style = stroke)
+            circles.forEach { drawCircle(pal.pattern, cr, it, style = thin) }
+        }
+    })
 }
 
 @Composable
@@ -178,32 +184,36 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
                 ThemeIcon(Icons.Filled.LightMode, t("فاتح", "Light"), theme == 1) { onTheme(1) }
                 ThemeIcon(Icons.Filled.DarkMode, t("داكن", "Dark"), theme == 2) { onTheme(2) }
             }
-            ScrollableTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = Gold, edgePadding = 0.dp) {
+            TabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = Gold) {
                 listOf(
                     Icons.Filled.Home to t("اليوم", "Today"),
                     Icons.Filled.CalendarMonth to t("التقويم", "Calendar"),
-                    Icons.Filled.Event to t("القادم", "Upcoming"),
                     Icons.Filled.AutoAwesome to t("الأذكار", "Adhkar"),
                     Icons.Filled.MenuBook to t("الفضائل", "Virtues"),
-                    Icons.Filled.FactCheck to t("المراجعة", "Review"),
                     Icons.Filled.Settings to t("الإعدادات", "Settings")
                 ).forEachIndexed { i, (ic, label) ->
                     Tab(
                         selected = tab == i, onClick = { tab = i },
-                        icon = { Icon(ic, null, modifier = Modifier.size(20.dp)) },
-                        text = { Text(label, maxLines = 1, softWrap = false, fontSize = 13.sp) }
+                        icon = { Icon(ic, null, modifier = Modifier.size(22.dp)) },
+                        text = { Text(label, maxLines = 1, softWrap = false, fontSize = 11.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Clip) }
                     )
                 }
             }
             Spacer(Modifier.height(8.dp))
             when (tab) {
                 0 -> TodayTab(today, h, adj, enabled) { tab = 1 }
-                1 -> CalendarTab(today, adj, enabled)
-                2 -> UpcomingTab(today, adj, enabled)
-                3 -> AdhkarTab()
-                4 -> FadailTab()
-                5 -> ReviewTab()
-                6 -> SettingsTab(prefs, adj, { adj = it; prefs.adj = it; Widgets.updateAll(ctx) }, enabled,
+                1 -> Column {
+                    var sub by remember { mutableIntStateOf(0) }
+                    Segment(listOf(t("الشهر", "Month"), t("المناسبات القادمة", "Upcoming")), sub) { sub = it }
+                    if (sub == 0) CalendarTab(today, adj, enabled) else UpcomingTab(today, adj, enabled)
+                }
+                2 -> AdhkarTab()
+                3 -> Column {
+                    var sub by remember { mutableIntStateOf(0) }
+                    Segment(listOf(t("الفضائل", "Virtues"), t("المراجعة والإبلاغ", "Review & report")), sub) { sub = it }
+                    if (sub == 0) FadailTab() else ReviewTab()
+                }
+                4 -> SettingsTab(prefs, adj, { adj = it; prefs.adj = it; Widgets.updateAll(ctx) }, enabled,
                     { c, on -> prefs.set(c, on); enabled = prefs.enabled(); Widgets.updateAll(ctx) }, canOverlay)
             }
         }
@@ -293,10 +303,10 @@ fun TodayTab(today: LocalDate, h: HDate, adj: Int, enabled: Set<Cat>, onOpenCale
 fun HaramCard(today: LocalDate, h: HDate, adj: Int) {
     val pal = LocalPal.current
     val inS = h.month in HijriEngine.SACRED
-    val next = if (inS) null else (1..200).firstNotNullOfOrNull { i ->
+    val next = remember(today, adj, Lang.en) { if (inS) null else (1..200).firstNotNullOfOrNull { i ->
         val x = HijriEngine.hijri(today.plusDays(i.toLong()), adj)
         if (x.day == 1 && x.month in HijriEngine.SACRED) t("يبدأ شهر ${HijriEngine.month(x.month)} بعد $i يوم", "${HijriEngine.month(x.month)} begins in $i days") else null
-    }
+    } }
     Column(
         Modifier.fillMaxWidth().padding(vertical = 8.dp)
             .background(Brush.linearGradient(listOf(pal.haramTint, pal.card)), RoundedCornerShape(18.dp))
@@ -340,7 +350,7 @@ fun UpcomingTab(today: LocalDate, adj: Int, enabled: Set<Cat>) {
     val list = remember(adj, enabled) { HijriEngine.upcoming(today, 400, adj, enabled).take(60) }
     LazyColumn {
         item { Text(t("المس أي مناسبة لعرض الحديث والفائدة.", "Tap an occasion to see its hadith and benefit."), color = Muted) }
-        items(list) { e ->
+        items(list, key = { "${it.date}-${it.key}-${it.ar}" }) { e ->
             var open by remember { mutableStateOf(false) }
             val days = ChronoUnit.DAYS.between(today, e.date)
             Box2 {
@@ -361,7 +371,7 @@ fun UpcomingTab(today: LocalDate, adj: Int, enabled: Set<Cat>) {
 @Composable
 fun FadailTab() {
     LazyColumn {
-        items(Content.INFO.values.toList()) { f ->
+        items(Content.INFO.values.toList(), key = { it.title }) { f ->
             Box2 { Text(f.title, color = Gold, fontWeight = FontWeight.Bold); FadlBlock(f) }
         }
     }
@@ -708,7 +718,7 @@ fun AdhkarTab() {
             Text(t("المس البطاقة للعدّ، والمطوّل لإعادة العدّاد.", "Tap a card to count; long-press to reset."),
                 color = pal.muted, fontSize = 12.sp)
         }
-        items(Adhkar.ALL.getValue(cat)) { d ->
+        items(Adhkar.ALL.getValue(cat), key = { it.ar }) { d ->
             val n = counts[d.ar] ?: 0
             val done = d.count > 0 && n >= d.count
             Column(
@@ -827,4 +837,20 @@ fun ReportDialog(item: RItem?, onClose: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = onClose) { Text(t("إلغاء", "Cancel"), color = pal.muted) } }
     )
+}
+
+
+/** مفتاح تبديل بين قسمين داخل التبويب */
+@Composable
+fun Segment(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val pal = LocalPal.current
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).background(pal.card, RoundedCornerShape(14.dp)).padding(4.dp)) {
+        options.forEachIndexed { i, o ->
+            Box(
+                Modifier.weight(1f).background(if (i == selected) pal.gold else Color.Transparent, RoundedCornerShape(10.dp))
+                    .clickable { onSelect(i) }.padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) { Text(o, color = if (i == selected) Color.Black else pal.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1) }
+        }
+    }
 }

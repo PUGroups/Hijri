@@ -31,7 +31,9 @@ android {
             resValue("string", "app_name", "التقويم الهجري (Dev)")
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             resValue("string", "app_name", "التقويم الهجري")
             val rc = signingConfigs.getByName("release")
             if (rc.storeFile != null) signingConfig = rc
