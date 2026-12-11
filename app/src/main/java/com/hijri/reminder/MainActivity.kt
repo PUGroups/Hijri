@@ -618,7 +618,7 @@ fun PrayersCard(today: LocalDate) {
             Text(t("صلوات اليوم", "Today's prayers"), color = pal.gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("${done.count { it }}/5", color = pal.gold, fontWeight = FontWeight.Bold)
         }
-        Text(t("هل صليت صلواتك في وقتها؟ اضغط على الصلاة لتسجيلها.", "Did you pray your prayers on time? Tap a prayer to mark it."),
+        Text(t("هل أدّيت صلواتك في أوقاتها؟ اضغط على الصلاة لتسجيلها.", "Have you offered your prayers at their times? Tap a prayer to mark it."),
             color = pal.muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
         (0..4).forEach { i ->
             val started = !now.isBefore(times[i])
@@ -656,7 +656,7 @@ fun PrayerSettings() {
     val locPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it && Prayer.locate(ctx)) { city = p.cityName; reschedule() }
     }
-    SectionTitle(Icons.Filled.Mosque, t("تذكير الصلاة: هل صليت في وقتها؟", "Prayer reminder: did you pray on time?"))
+    SectionTitle(Icons.Filled.Mosque, t("تذكير الصلاة: هل أدّيت صلواتك في أوقاتها؟", "Prayer reminder: have you offered your prayers at their times?"))
     Box2 {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(t("تفعيل تذكير الصلاة", "Enable prayer reminder"), color = pal.ink, modifier = Modifier.weight(1f))

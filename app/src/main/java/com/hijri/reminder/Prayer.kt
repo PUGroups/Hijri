@@ -156,7 +156,7 @@ object PrayerScheduler {
         val n = NotificationCompat.Builder(ctx, Notifier.CH)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFFD4AF37.toInt())
-            .setContentTitle(t("هل صليت ${Prayer.name(i)} في وقتها؟", "Did you pray ${Prayer.name(i)} on time?"))
+            .setContentTitle(t("هل أدّيت صلاة ${Prayer.name(i)} في وقتها؟", "Have you offered ${Prayer.name(i)} prayer at its time?"))
             .setContentText(t("سُئل النبي ﷺ: أيّ العمل أحب إلى الله؟ قال: «الصَّلَاةُ عَلَى وَقْتِهَا» — متفق عليه",
                 "The Prophet ﷺ was asked which deed is dearest to Allah. He said: “Prayer at its time.” — Agreed upon"))
             .setStyle(NotificationCompat.BigTextStyle().bigText(t(
@@ -169,7 +169,7 @@ object PrayerScheduler {
             .build()
         NotificationManagerCompat.from(ctx).notify(5000 + i, n)
         if (p.prayerOverlay && Overlay.allowed(ctx))
-            Overlay.show(ctx, t("هل صليت ${Prayer.name(i)} في وقتها؟", "Did you pray ${Prayer.name(i)} on time?"))
+            Overlay.show(ctx, t("هل أدّيت صلاة ${Prayer.name(i)} في وقتها؟", "Have you offered ${Prayer.name(i)} prayer at its time?"))
     }
 }
 
