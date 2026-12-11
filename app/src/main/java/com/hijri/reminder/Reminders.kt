@@ -48,6 +48,32 @@ class Prefs(ctx: Context) {
     var widgetExpanded: Boolean
         get() = p.getBoolean("w_exp", true)
         set(v) = p.edit().putBoolean("w_exp", v).apply()
+    var prayerOn: Boolean
+        get() = p.getBoolean("pr_on", true)
+        set(v) = p.edit().putBoolean("pr_on", v).apply()
+    var prayerOverlay: Boolean
+        get() = p.getBoolean("pr_ov", true)
+        set(v) = p.edit().putBoolean("pr_ov", v).apply()
+    var prayerDelay: Int
+        get() = p.getInt("pr_delay", 30)
+        set(v) = p.edit().putInt("pr_delay", v).apply()
+    var method: Int
+        get() = p.getInt("pr_method", 0)
+        set(v) = p.edit().putInt("pr_method", v).apply()
+    var hanafi: Boolean
+        get() = p.getBoolean("pr_hanafi", false)
+        set(v) = p.edit().putBoolean("pr_hanafi", v).apply()
+    var lat: Double
+        get() = p.getFloat("lat", 36.7538f).toDouble()
+        set(v) = p.edit().putFloat("lat", v.toFloat()).apply()
+    var lng: Double
+        get() = p.getFloat("lng", 3.0588f).toDouble()
+        set(v) = p.edit().putFloat("lng", v.toFloat()).apply()
+    var cityName: String
+        get() = p.getString("city", "") ?: ""
+        set(v) = p.edit().putString("city", v).apply()
+    fun prayed(date: String, i: Int) = p.getBoolean("prayed_${date}_$i", false)
+    fun setPrayed(date: String, i: Int, v: Boolean) = p.edit().putBoolean("prayed_${date}_$i", v).apply()
     fun isOn(c: Cat) = p.getBoolean(c.name, c != Cat.MONTHU)
     fun set(c: Cat, on: Boolean) = p.edit().putBoolean(c.name, on).apply()
     fun enabled() = Cat.entries.filter { isOn(it) }.toSet()

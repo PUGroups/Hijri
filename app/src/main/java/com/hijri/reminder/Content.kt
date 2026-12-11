@@ -173,7 +173,8 @@ object Content {
         "There is no deity except You; glory be to You; indeed I have been of the wrongdoers. (Qur'an 21:87)",
     )
     fun randomDhikr(): String {
-        val i = DHIKR.indices.random()
-        return if (Lang.en) "${DHIKR[i]}\n${DHIKR_EN[i]}" else "${DHIKR[i]}"
+        val d = Adhkar.random()
+        return if (Lang.en) "${d.ar}\n${d.en}" else d.ar
+    }\n${DHIKR_EN[i]}" else "${DHIKR[i]}"
     }
 }

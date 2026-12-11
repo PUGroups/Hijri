@@ -14,6 +14,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -77,6 +82,7 @@ class MainActivity : ComponentActivity() {
         Notifier.createChannel(this)
         ReminderWorker.schedule(this)
         DhikrWorker.schedule(this)
+        PrayerScheduler.scheduleNext(this)
         Widgets.updateAll(this)
         val prefs = Prefs(this)
         Lang.load(prefs)
@@ -173,17 +179,31 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
                 ThemeIcon(Icons.Filled.DarkMode, t("داكن", "Dark"), theme == 2) { onTheme(2) }
             }
             ScrollableTabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = Gold, edgePadding = 0.dp) {
-                listOf(t("اليوم", "Today"), t("التقويم", "Calendar"), t("القادم", "Upcoming"), t("الفضائل", "Virtues"), t("الإعدادات", "Settings")).forEachIndexed { i, t ->
-                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) })
+                listOf(
+                    Icons.Filled.Home to t("اليوم", "Today"),
+                    Icons.Filled.CalendarMonth to t("التقويم", "Calendar"),
+                    Icons.Filled.Event to t("القادم", "Upcoming"),
+                    Icons.Filled.AutoAwesome to t("الأذكار", "Adhkar"),
+                    Icons.Filled.MenuBook to t("الفضائل", "Virtues"),
+                    Icons.Filled.FactCheck to t("المراجعة", "Review"),
+                    Icons.Filled.Settings to t("الإعدادات", "Settings")
+                ).forEachIndexed { i, (ic, label) ->
+                    Tab(
+                        selected = tab == i, onClick = { tab = i },
+                        icon = { Icon(ic, null, modifier = Modifier.size(20.dp)) },
+                        text = { Text(label, maxLines = 1, softWrap = false, fontSize = 13.sp) }
+                    )
                 }
             }
             Spacer(Modifier.height(8.dp))
             when (tab) {
-                0 -> TodayTab(today, h, adj, enabled)
+                0 -> TodayTab(today, h, adj, enabled) { tab = 1 }
                 1 -> CalendarTab(today, adj, enabled)
                 2 -> UpcomingTab(today, adj, enabled)
-                3 -> FadailTab()
-                4 -> SettingsTab(prefs, adj, { adj = it; prefs.adj = it; Widgets.updateAll(ctx) }, enabled,
+                3 -> AdhkarTab()
+                4 -> FadailTab()
+                5 -> ReviewTab()
+                6 -> SettingsTab(prefs, adj, { adj = it; prefs.adj = it; Widgets.updateAll(ctx) }, enabled,
                     { c, on -> prefs.set(c, on); enabled = prefs.enabled(); Widgets.updateAll(ctx) }, canOverlay)
             }
         }
@@ -243,13 +263,17 @@ fun IconLabel(icon: ImageVector, text: String, color: Color = Color.Black) {
 }
 
 @Composable
-fun TodayTab(today: LocalDate, h: HDate, adj: Int, enabled: Set<Cat>) {
+fun TodayTab(today: LocalDate, h: HDate, adj: Int, enabled: Set<Cat>, onOpenCalendar: () -> Unit) {
     val g = today.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Lang.locale))
     LazyColumn {
         item {
             Box2 {
                 Text(h.toString(), color = Gold, fontSize = 28.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenCalendar() }, textAlign = TextAlign.Center)
+                Row(Modifier.fillMaxWidth().clickable { onOpenCalendar() }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.CalendarMonth, null, tint = Muted, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(4.dp))
+                    Text(t("اضغط لعرض التقويم الهجري", "Tap to open the Hijri calendar"), color = Muted, fontSize = 12.sp)
+                }
                 Text(g, color = Muted, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 HijriEngine.eventsOn(today, adj).filter { it.cat in enabled }.forEach {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
@@ -260,6 +284,7 @@ fun TodayTab(today: LocalDate, h: HDate, adj: Int, enabled: Set<Cat>) {
                 }
             }
         }
+        item { PrayersCard(today) }
         item { HaramCard(today, h, adj) }
     }
 }
@@ -408,6 +433,9 @@ fun SettingsTab(
             }
         }
 
+        /* ---- الصلاة ---- */
+        item { PrayerSettings() }
+
         /* ---- الإشعارات ---- */
         item { SectionTitle(Icons.Filled.NotificationsActive, t("إشعارات المناسبات", "Occasion notifications")) }
         items(Cat.entries.toList()) { c ->
@@ -488,6 +516,23 @@ fun CalendarTab(today: LocalDate, adj: Int, enabled: Set<Cat>) {
                     }
                     IconButton(onClick = { offset++ }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, t("التالي", "Next"), tint = pal.gold) }
                 }
+                val th = HijriEngine.hijri(today, adj)
+                Text(t("أشهر سنة ${h0.year} هـ", "Months of ${h0.year} AH"), color = pal.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
+                    (1..12).forEach { m ->
+                        val target = (h0.year * 12 + m) - (th.year * 12 + th.month)
+                        val sel = m == h0.month
+                        Column(
+                            Modifier.padding(end = 6.dp)
+                                .background(if (sel) pal.gold else if (m in HijriEngine.SACRED) pal.haramTint else pal.gold.copy(alpha = .10f), RoundedCornerShape(12.dp))
+                                .clickable { offset = target }.padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("$m", color = if (sel) Color.Black else pal.muted, fontSize = 11.sp)
+                            Text(HijriEngine.month(m), color = if (sel) Color.Black else pal.ink, fontSize = 13.sp, maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
                 if (offset != 0) TextButton(onClick = { offset = 0; selected = today }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Icon(Icons.Filled.Today, null, tint = pal.gold, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
                     Text(t("العودة لليوم", "Back to today"), color = pal.gold)
@@ -539,4 +584,247 @@ fun CalendarTab(today: LocalDate, adj: Int, enabled: Set<Cat>) {
             }
         }
     }
+}
+
+
+/* ---------- الصلاة ---------- */
+@Composable
+fun PrayersCard(today: LocalDate) {
+    val ctx = LocalContext.current
+    val pal = LocalPal.current
+    val prefs = remember { Prefs(ctx) }
+    val key = today.toString()
+    val times = remember(today) { Prayer.todayTimes(ctx, today) }
+    var done by remember { mutableStateOf((0..4).map { prefs.prayed(key, it) }) }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) done = (0..4).map { prefs.prayed(key, it) } }
+        owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
+    }
+    val now = java.time.LocalTime.now()
+    Box2 {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Mosque, null, tint = pal.gold, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+            Text(t("صلوات اليوم", "Today's prayers"), color = pal.gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("${done.count { it }}/5", color = pal.gold, fontWeight = FontWeight.Bold)
+        }
+        Text(t("هل صليت صلواتك في وقتها؟ اضغط على الصلاة لتسجيلها.", "Did you pray your prayers on time? Tap a prayer to mark it."),
+            color = pal.muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+        (0..4).forEach { i ->
+            val started = !now.isBefore(times[i])
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                    .background(if (done[i]) pal.gold.copy(alpha = .22f) else pal.gold.copy(alpha = .06f), RoundedCornerShape(12.dp))
+                    .clickable(enabled = started) {
+                        prefs.setPrayed(key, i, !done[i]); done = (0..4).map { prefs.prayed(key, it) }
+                    }.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(if (done[i]) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null,
+                    tint = if (done[i]) pal.gold else pal.muted, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(Prayer.name(i), color = if (started) pal.ink else pal.muted, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(times[i].format(DateTimeFormatter.ofPattern("HH:mm")), color = pal.muted)
+            }
+        }
+        Text("${prefs.cityName.ifEmpty { Prayer.CITIES[0].name }} · ${Method.entries[prefs.method].title}", color = pal.muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+@Composable
+fun PrayerSettings() {
+    val ctx = LocalContext.current
+    val pal = LocalPal.current
+    val p = remember { Prefs(ctx) }
+    var on by remember { mutableStateOf(p.prayerOn) }
+    var ov by remember { mutableStateOf(p.prayerOverlay) }
+    var delay by remember { mutableIntStateOf(p.prayerDelay) }
+    var method by remember { mutableIntStateOf(p.method) }
+    var hanafi by remember { mutableStateOf(p.hanafi) }
+    var city by remember { mutableStateOf(p.cityName) }
+    fun apply() = PrayerScheduler.scheduleNext(ctx)
+    val locPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it && Prayer.locate(ctx)) { city = p.cityName; apply() }
+    }
+    SectionTitle(Icons.Filled.Mosque, t("تذكير الصلاة: هل صليت في وقتها؟", "Prayer reminder: did you pray on time?"))
+    Box2 {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(t("تفعيل تذكير الصلاة", "Enable prayer reminder"), color = pal.ink, modifier = Modifier.weight(1f))
+            Switch(checked = on, onCheckedChange = { on = it; p.prayerOn = it; apply() })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(t("إظهاره أيضاً كشريط فوق التطبيقات", "Also show as a bar over apps"), color = pal.ink, modifier = Modifier.weight(1f))
+            Switch(checked = ov, onCheckedChange = { ov = it; p.prayerOverlay = it })
+        }
+        Text(t("يسألك بعد دخول الوقت بـ:", "Ask me after the prayer time by:"), color = pal.muted, modifier = Modifier.padding(top = 6.dp))
+        FlowRow {
+            listOf(10, 20, 30, 45, 60).forEach { m ->
+                Choice(t("$m دقيقة", "$m min"), delay == m) { delay = m; p.prayerDelay = m; apply() }
+            }
+        }
+        Text(t("المدينة / الموقع:", "City / location:"), color = pal.muted, modifier = Modifier.padding(top = 6.dp))
+        OutlinedButton(onClick = {
+            if (Prayer.locate(ctx)) { city = p.cityName; apply() } else locPerm.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }) {
+            Icon(Icons.Filled.MyLocation, null, tint = pal.gold, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+            Text(t("استخدام موقعي", "Use my location"), color = pal.gold)
+        }
+        FlowRow {
+            Prayer.CITIES.forEach { c ->
+                Choice(c.name, city == c.name) { p.lat = c.lat; p.lng = c.lng; p.cityName = c.name; city = c.name; apply() }
+            }
+        }
+        Text(t("طريقة الحساب:", "Calculation method:"), color = pal.muted, modifier = Modifier.padding(top = 6.dp))
+        FlowRow {
+            Method.entries.forEachIndexed { i, m -> Choice(m.title, method == i) { method = i; p.method = i; apply() } }
+        }
+        Text(t("حساب العصر:", "Asr calculation:"), color = pal.muted, modifier = Modifier.padding(top = 6.dp))
+        FlowRow {
+            Choice(t("الجمهور (المثل)", "Standard (Shafi'i, Maliki, Hanbali)"), !hanafi) { hanafi = false; p.hanafi = false; apply() }
+            Choice(t("الحنفي (المثلين)", "Hanafi"), hanafi) { hanafi = true; p.hanafi = true; apply() }
+        }
+        Button(onClick = { PrayerScheduler.ask(ctx, 1, LocalDate.now().plusDays(1).toString()) },
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+            IconLabel(Icons.Filled.NotificationsActive, t("تجربة تذكير الصلاة", "Test prayer reminder"))
+        }
+        Text(t("الأوقات محسوبة فلكياً وقد تختلف دقائق عن تقويم مسجدك؛ اختر الطريقة المعتمدة في بلدك.",
+            "Times are calculated astronomically and may differ by a few minutes from your mosque; choose your country's method."),
+            color = pal.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+
+/* ---------- الأذكار مع عدّاد التسبيح ---------- */
+@Composable
+fun AdhkarTab() {
+    val pal = LocalPal.current
+    var cat by remember { mutableStateOf(DhikrCat.TASBIH) }
+    val counts = remember { mutableStateMapOf<String, Int>() }
+    LazyColumn {
+        item {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
+                DhikrCat.entries.forEach { c -> Choice(c.title, cat == c) { cat = c } }
+            }
+            Text(t("المس البطاقة للعدّ، والمطوّل لإعادة العدّاد.", "Tap a card to count; long-press to reset."),
+                color = pal.muted, fontSize = 12.sp)
+        }
+        items(Adhkar.ALL.getValue(cat)) { d ->
+            val n = counts[d.ar] ?: 0
+            val done = d.count > 0 && n >= d.count
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                    .background(if (done) pal.gold.copy(alpha = .22f) else pal.card, RoundedCornerShape(16.dp))
+                    .pointerInput(d.ar) {
+                        detectTapGestures(onTap = { counts[d.ar] = n + 1 }, onLongPress = { counts[d.ar] = 0 })
+                    }
+                    .padding(14.dp)
+            ) {
+                Text(d.ar, color = pal.ink, fontSize = 19.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold,
+                    style = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
+                    modifier = Modifier.fillMaxWidth())
+                if (Lang.en) Text(d.en, color = pal.ink, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 6.dp))
+                Text(t(d.srcAr, d.srcEn), color = pal.hadith, fontSize = 13.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 8.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (done) Icons.Filled.CheckCircle else Icons.Filled.TouchApp, null, tint = pal.gold, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (d.count > 0) "$n / ${d.count}" else "$n", color = pal.gold, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+
+/* ---------- مراجعة النصوص والإبلاغ عن خطأ ---------- */
+@Composable
+fun ReviewTab() {
+    val pal = LocalPal.current
+    val all = remember { Review.items() }
+    var q by remember { mutableStateOf("") }
+    var type by remember { mutableStateOf<RType?>(null) }
+    var reporting by remember { mutableStateOf<RItem?>(null) }
+    var general by remember { mutableStateOf(false) }
+    val list = all.filter { (type == null || it.type == type) && (q.isBlank() || it.text.contains(q) || it.title.contains(q, true) || it.source.contains(q, true)) }
+
+    LazyColumn {
+        item {
+            Box2 {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.FactCheck, null, tint = pal.gold, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                    Text(t("مراجعة الآيات والأحاديث والأذكار", "Review verses, hadith and adhkar"), color = pal.gold, fontWeight = FontWeight.Bold)
+                }
+                Text(t("راجع كل نص مع مصدره. إن وجدت خطأ في النص أو المصدر أو الترجمة أو الدرجة فأبلغنا.",
+                    "Check every text with its source. If you find a mistake in the text, source, translation or grading, report it."),
+                    color = pal.muted, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(vertical = 6.dp))
+                OutlinedTextField(value = q, onValueChange = { q = it }, singleLine = true,
+                    leadingIcon = { Icon(Icons.Filled.Search, null) },
+                    placeholder = { Text(t("بحث في النصوص والمصادر", "Search texts and sources")) },
+                    modifier = Modifier.fillMaxWidth())
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp)) {
+                    Choice(t("الكل", "All") + " (${all.size})", type == null) { type = null }
+                    RType.entries.forEach { rt -> Choice("${rt.title} (${all.count { it.type == rt }})", type == rt) { type = rt } }
+                }
+                OutlinedButton(onClick = { general = true }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Icon(Icons.Filled.Report, null, tint = pal.gold, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                    Text(t("إبلاغ عام عن خطأ أو اقتراح", "General report or suggestion"), color = pal.gold)
+                }
+            }
+        }
+        items(list, key = { it.id }) { it2 ->
+            Box2 {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(it2.type.title, color = Color.Black, fontSize = 11.sp,
+                        modifier = Modifier.background(pal.gold, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(it2.title, color = pal.gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                }
+                Text(it2.text, color = pal.ink, fontSize = 17.sp, lineHeight = 30.sp, modifier = Modifier.padding(top = 8.dp))
+                Text(it2.source, color = pal.hadith, fontSize = 13.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 6.dp))
+                TextButton(onClick = { reporting = it2 }, modifier = Modifier.align(Alignment.End)) {
+                    Icon(Icons.Filled.Flag, null, tint = pal.muted, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
+                    Text(t("إبلاغ عن خطأ", "Report an error"), color = pal.muted, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+    if (reporting != null || general) ReportDialog(reporting) { reporting = null; general = false }
+}
+
+@Composable
+fun ReportDialog(item: RItem?, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val pal = LocalPal.current
+    val kinds = listOf(
+        t("خطأ في النص", "Wrong text"), t("خطأ في المصدر أو الرقم", "Wrong source / number"),
+        t("خطأ في الدرجة (صحيح/ضعيف)", "Wrong grading"), t("خطأ في الترجمة", "Wrong translation"),
+        t("خطأ إملائي أو تشكيل", "Spelling / diacritics"), t("أخرى", "Other")
+    )
+    var kind by remember { mutableStateOf(kinds[0]) }
+    var note by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onClose,
+        containerColor = if (pal.dark) Color(0xFF17302A) else Color.White,
+        icon = { Icon(Icons.Filled.Report, null, tint = pal.gold) },
+        title = { Text(t("الإبلاغ عن خطأ", "Report an error"), color = pal.gold, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                item?.let {
+                    Text(it.title, color = pal.ink, fontWeight = FontWeight.Bold)
+                    Text(it.text.take(160) + if (it.text.length > 160) "…" else "", color = pal.muted, fontSize = 13.sp, lineHeight = 20.sp)
+                    Spacer(Modifier.height(8.dp))
+                }
+                Text(t("نوع الخطأ:", "Type:"), color = pal.muted)
+                FlowRow { kinds.forEach { k -> Choice(k, kind == k) { kind = k } } }
+                OutlinedTextField(value = note, onValueChange = { note = it }, minLines = 3,
+                    placeholder = { Text(t("اكتب التصحيح ومصدره إن أمكن", "Describe the correction and its source if possible")) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+            }
+        },
+        confirmButton = {
+            Button(onClick = { Review.report(ctx, item, kind, note); onClose() }, enabled = note.isNotBlank()) {
+                IconLabel(Icons.Filled.Send, t("إرسال", "Send"))
+            }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(t("إلغاء", "Cancel"), color = pal.muted) } }
+    )
 }

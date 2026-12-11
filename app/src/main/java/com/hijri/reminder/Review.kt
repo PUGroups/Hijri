@@ -1,0 +1,65 @@
+package com.hijri.reminder
+
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+
+enum class RType(val ar: String, val en: String) {
+    AYAH("آيات", "Verses"), HADITH("أحاديث", "Hadith"), DHIKR("أذكار وأدعية", "Adhkar & duas");
+    val title get() = t(ar, en)
+}
+
+data class RItem(val id: String, val type: RType, val title: String, val text: String, val source: String)
+
+object Review {
+    /** ضع بريدك هنا ليصل إليه الإبلاغ مباشرة؛ إن تُرك فارغاً يُفتح خيار المشاركة */
+    const val DEV_EMAIL = ""
+
+    fun items(): List<RItem> {
+        val out = mutableListOf<RItem>()
+        out += RItem("ayah-9-36", RType.AYAH, t("التوبة 36", "At-Tawbah 9:36"), Content.AYAH_AR,
+            if (Lang.en) Content.AYAH else t("سورة التوبة: 36", ""))
+        Adhkar.ALL.forEach { (cat, list) ->
+            list.forEachIndexed { i, d ->
+                val isAyah = d.srcAr.startsWith("البقرة") || d.srcAr.startsWith("الأنبياء") || d.srcAr.startsWith("التوبة")
+                out += RItem("dhikr-${cat.name}-$i", if (isAyah) RType.AYAH else RType.DHIKR, cat.title,
+                    if (Lang.en) "${d.ar}\n${d.en}" else d.ar, t(d.srcAr, d.srcEn))
+            }
+        }
+        Content.INFO_AR.forEach { (k, f) ->
+            if (k == "haram") return@forEach
+            val loc = Content.INFO[k] ?: f
+            out += RItem("hadith-$k", RType.HADITH, loc.title, if (Lang.en) "${f.hadith}\n\n${loc.hadith}" else f.hadith,
+                t("الفائدة: ", "Benefit: ") + loc.benefit)
+        }
+        return out
+    }
+
+    fun report(ctx: Context, item: RItem?, kind: String, note: String) {
+        val body = buildString {
+            appendLine(t("إبلاغ عن خطأ — تطبيق التقويم الهجري", "Error report — Hijri Calendar app"))
+            appendLine(t("نوع الخطأ: ", "Type: ") + kind)
+            if (item != null) {
+                appendLine(t("العنصر: ", "Item: ") + "${item.id} — ${item.title}")
+                appendLine(); appendLine(item.text); appendLine(item.source)
+            }
+            appendLine(); appendLine(t("ملاحظة المستخدم:", "User note:")); appendLine(note)
+            appendLine(); append("App ${BuildConfigLite.version(ctx)} · Android ${Build.VERSION.RELEASE}")
+        }
+        val subject = t("إبلاغ عن خطأ", "Error report") + (item?.let { " — ${it.id}" } ?: "")
+        val intent = if (DEV_EMAIL.isNotEmpty())
+            Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:")).apply {
+                putExtra(Intent.EXTRA_EMAIL, arrayOf(DEV_EMAIL)); putExtra(Intent.EXTRA_SUBJECT, subject); putExtra(Intent.EXTRA_TEXT, body)
+            }
+        else Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, subject); putExtra(Intent.EXTRA_TEXT, body)
+        }
+        ctx.startActivity(Intent.createChooser(intent, t("إرسال الإبلاغ عبر", "Send report via")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+object BuildConfigLite {
+    fun version(ctx: Context): String = runCatching {
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
+    }.getOrDefault("")
+}
