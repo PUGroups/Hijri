@@ -97,7 +97,7 @@ object DhikrText {
         }
         val h = HijriEngine.hijri(today, p.adj)
         if (h.month in HijriEngine.SACRED)
-            return t("🕌 نحن في شهر ${HijriEngine.month(h.month)} الحرام\nالذنب فيه أعظم والعمل الصالح أعظم أجراً", "🕌 We are in the sacred month of ${HijriEngine.month(h.month)}\nSin is graver and good deeds carry greater reward")
+            return t("نحن في شهر ${HijriEngine.month(h.month)} الحرام\nالذنب فيه أعظم والعمل الصالح أعظم أجراً", "We are in the sacred month of ${HijriEngine.month(h.month)}\nSin is graver and good deeds carry greater reward")
         val f = Content.INFO.values.random()
         return "${f.title}\n${f.benefit}"
     }

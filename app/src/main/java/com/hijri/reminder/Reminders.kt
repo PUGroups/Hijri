@@ -133,7 +133,7 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
 
         fun testNow(ctx: Context) {
             WorkManager.getInstance(ctx).enqueue(OneTimeWorkRequestBuilder<ReminderWorker>().build())
-            Notifier.show(ctx, 1, t("تم تفعيل التذكير 🌙", "Reminders enabled 🌙"), t("سيصلك تنبيه في الليلة السابقة لكل مناسبة.", "You will be reminded the evening before each occasion."))
+            Notifier.show(ctx, 1, t("تم تفعيل التذكير", "Reminders enabled"), t("سيصلك تنبيه في الليلة السابقة لكل مناسبة.", "You will be reminded the evening before each occasion."))
         }
     }
 }

@@ -51,7 +51,7 @@ object Widgets {
             setTextViewText(R.id.w_greg, today.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Lang.locale)))
             setTextViewText(
                 R.id.w_haram,
-                if (h.month in HijriEngine.SACRED) t("🕌 شهر ${HijriEngine.month(h.month)} من الأشهر الحرم — أكثر من الطاعات واحذر الذنوب", "🕌 ${HijriEngine.month(h.month)} is a sacred month — increase good deeds, beware of sins")
+                if (h.month in HijriEngine.SACRED) t("شهر ${HijriEngine.month(h.month)} من الأشهر الحرم — أكثر من الطاعات واحذر الذنوب", "${HijriEngine.month(h.month)} is a sacred month — increase good deeds, beware of sins")
                 else t("الأشهر الحرم: ذو القعدة، ذو الحجة، محرم، رجب", "Sacred months: Dhu al-Qa'dah, Dhu al-Hijjah, Muharram, Rajab")
             )
             val ids = listOf(R.id.w_e1, R.id.w_e2, R.id.w_e3)
