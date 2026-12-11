@@ -1,0 +1,13 @@
+<resources>
+    <style name="WItem">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:background">@drawable/widget_chip</item>
+        <item name="android:padding">6dp</item>
+        <item name="android:textColor">#F3EFE3</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+</resources>

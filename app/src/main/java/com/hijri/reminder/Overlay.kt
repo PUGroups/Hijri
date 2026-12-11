@@ -1,0 +1,124 @@
+package com.hijri.reminder
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.work.*
+import java.time.LocalDate
+import java.util.concurrent.TimeUnit
+
+/** شريط رقيق يظهر فوق التطبيقات، يختفي باللمس أو بعد 12 ثانية */
+object Overlay {
+    private var current: View? = null
+
+    fun allowed(ctx: Context) = Settings.canDrawOverlays(ctx)
+
+    fun permissionIntent(ctx: Context) =
+        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun show(ctx: Context, text: String) {
+        val app = ctx.applicationContext
+        if (!allowed(app)) return
+        Handler(Looper.getMainLooper()).post {
+            val wm = app.getSystemService(WindowManager::class.java)
+            current?.let { runCatching { wm.removeView(it) } }
+            val dp = app.resources.displayMetrics.density
+
+            val tv = TextView(app).apply {
+                this.text = text
+                setTextColor(0xFFF3EFE3.toInt())
+                textSize = 15f
+                gravity = Gravity.CENTER
+                textDirection = if (Lang.en) View.TEXT_DIRECTION_FIRST_STRONG else View.TEXT_DIRECTION_RTL
+                setLineSpacing(0f, 1.2f)
+                setPadding((18 * dp).toInt(), (10 * dp).toInt(), (18 * dp).toInt(), (10 * dp).toInt())
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.RIGHT_LEFT,
+                    intArrayOf(0xF20F2A22.toInt(), 0xF21D4036.toInt())
+                ).apply {
+                    cornerRadius = 22 * dp
+                    setStroke((1 * dp).toInt(), 0xFFD4AF37.toInt())
+                }
+                elevation = 8 * dp
+            }
+            val box = FrameLayout(app).apply {
+                setPadding((12 * dp).toInt(), 0, (12 * dp).toInt(), 0)
+                addView(tv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+            val lp = WindowManager.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply { gravity = Gravity.TOP; y = (40 * dp).toInt() }
+
+            fun remove() {
+                if (box.isAttachedToWindow) runCatching { wm.removeView(box) }
+                if (current === box) current = null
+            }
+            tv.setOnClickListener { box.animate().alpha(0f).translationY(-20 * dp).setDuration(200).withEndAction { remove() } }
+            box.alpha = 0f
+            box.translationY = -20 * dp
+            runCatching { wm.addView(box, lp); current = box }
+            box.animate().alpha(1f).translationY(0f).setDuration(300)
+            box.postDelayed({ remove() }, 12_000)
+        }
+    }
+}
+
+object DhikrText {
+    fun compose(ctx: Context): String {
+        val p = Prefs(ctx)
+        Lang.load(p)
+        val useDays = when (p.overlayMode) { 0 -> false; 1 -> true; else -> (0..1).random() == 1 }
+        return if (useDays) dayText(p) else Content.randomDhikr()
+    }
+
+    private fun dayText(p: Prefs): String {
+        val today = LocalDate.now()
+        for (i in 0..1) {
+            val e = HijriEngine.eventsOn(today.plusDays(i.toLong()), p.adj).firstOrNull { p.isOn(it.cat) }
+            if (e != null) {
+                val b = Content.INFO[e.key]?.benefit ?: ""
+                return "${if (i == 0) t("اليوم", "Today") else t("غداً", "Tomorrow")}: ${e.name}\n$b"
+            }
+        }
+        val h = HijriEngine.hijri(today, p.adj)
+        if (h.month in HijriEngine.SACRED)
+            return t("🕌 نحن في شهر ${HijriEngine.month(h.month)} الحرام\nالذنب فيه أعظم والعمل الصالح أعظم أجراً", "🕌 We are in the sacred month of ${HijriEngine.month(h.month)}\nSin is graver and good deeds carry greater reward")
+        val f = Content.INFO.values.random()
+        return "${f.title}\n${f.benefit}"
+    }
+}
+
+class DhikrWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        Overlay.show(applicationContext, DhikrText.compose(applicationContext))
+        return Result.success()
+    }
+
+    companion object {
+        private const val NAME = "dhikr_overlay"
+        fun schedule(ctx: Context) {
+            val p = Prefs(ctx)
+            val wm = WorkManager.getInstance(ctx)
+            if (!p.overlayOn) { wm.cancelUniqueWork(NAME); return }
+            val m = p.overlayMin.toLong().coerceAtLeast(15)
+            val req = PeriodicWorkRequestBuilder<DhikrWorker>(m, TimeUnit.MINUTES)
+                .setInitialDelay(m, TimeUnit.MINUTES).build()
+            wm.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, req)
+        }
+    }
+}

@@ -1,0 +1,94 @@
+name: Android Build
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'نوع البناء'
+        required: true
+        default: dev
+        type: choice
+        options: [ dev, release ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # release عند وجود تاغ v* أو عند اختياره يدوياً، وإلا dev
+      BUILD_TYPE: ${{ startsWith(github.ref, 'refs/tags/v') && 'release' || inputs.build_type || 'dev' }}
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.{0}', github.run_number) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      # ---------- DEV ----------
+      - name: Build dev (debug) APK
+        if: env.BUILD_TYPE == 'dev'
+        run: gradle :app:assembleDebug --no-daemon
+
+      - name: Upload dev APK
+        if: env.BUILD_TYPE == 'dev'
+        uses: actions/upload-artifact@v4
+        with:
+          name: HijriReminder-dev-${{ env.VERSION_NAME }}
+          path: app/build/outputs/apk/debug/*.apk
+
+      # ---------- RELEASE (موقّع) ----------
+      # التوقيع مدمج هنا مباشرة (يمكن تجاوزه بأسرار KEYSTORE_* إن أُضيفت)
+      - name: Setup signing keystore
+        if: env.BUILD_TYPE == 'release'
+        env:
+          SECRET_KS: ${{ secrets.KEYSTORE_BASE64 }}
+          EMBEDDED_KEYSTORE: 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
+        run: |
+          if [ -n "$SECRET_KS" ]; then
+            echo "$SECRET_KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+          else
+            echo "$EMBEDDED_KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          fi
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK + AAB
+        if: env.BUILD_TYPE == 'release'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'HijriApp2026' }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'hijri' }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'HijriApp2026' }}
+        run: gradle :app:assembleRelease :app:bundleRelease --no-daemon
+
+      - name: Rename outputs
+        if: env.BUILD_TYPE == 'release'
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/HijriReminder-${VERSION_NAME}.apk
+          cp app/build/outputs/bundle/release/app-release.aab dist/HijriReminder-${VERSION_NAME}.aab
+
+      - name: Upload release artifacts
+        if: env.BUILD_TYPE == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: HijriReminder-release-${{ env.VERSION_NAME }}
+          path: dist/*
+
+      - name: Publish GitHub Release (tag only)
+        if: env.BUILD_TYPE == 'release' && startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
