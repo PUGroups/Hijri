@@ -175,6 +175,5 @@ object Content {
     fun randomDhikr(): String {
         val d = Adhkar.random()
         return if (Lang.en) "${d.ar}\n${d.en}" else d.ar
-    }\n${DHIKR_EN[i]}" else "${DHIKR[i]}"
     }
 }

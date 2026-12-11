@@ -642,15 +642,15 @@ fun PrayerSettings() {
     var method by remember { mutableIntStateOf(p.method) }
     var hanafi by remember { mutableStateOf(p.hanafi) }
     var city by remember { mutableStateOf(p.cityName) }
-    fun apply() = PrayerScheduler.scheduleNext(ctx)
+    fun reschedule() = PrayerScheduler.scheduleNext(ctx)
     val locPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it && Prayer.locate(ctx)) { city = p.cityName; apply() }
+        if (it && Prayer.locate(ctx)) { city = p.cityName; reschedule() }
     }
     SectionTitle(Icons.Filled.Mosque, t("تذكير الصلاة: هل صليت في وقتها؟", "Prayer reminder: did you pray on time?"))
     Box2 {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(t("تفعيل تذكير الصلاة", "Enable prayer reminder"), color = pal.ink, modifier = Modifier.weight(1f))
-            Switch(checked = on, onCheckedChange = { on = it; p.prayerOn = it; apply() })
+            Switch(checked = on, onCheckedChange = { on = it; p.prayerOn = it; reschedule() })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(t("إظهاره أيضاً كشريط فوق التطبيقات", "Also show as a bar over apps"), color = pal.ink, modifier = Modifier.weight(1f))
@@ -659,29 +659,29 @@ fun PrayerSettings() {
         Text(t("يسألك بعد دخول الوقت بـ:", "Ask me after the prayer time by:"), color = pal.muted, modifier = Modifier.padding(top = 6.dp))
         FlowRow {
             listOf(10, 20, 30, 45, 60).forEach { m ->
-                Choice(t("$m دقيقة", "$m min"), delay == m) { delay = m; p.prayerDelay = m; apply() }
+                Choice(t("$m دقيقة", "$m min"), delay == m) { delay = m; p.prayerDelay = m; reschedule() }
             }
         }
         Text(t("المدينة / الموقع:", "City / location:"), color = pal.muted, modifier = Modifier.padding(top = 6.dp))
         OutlinedButton(onClick = {
-            if (Prayer.locate(ctx)) { city = p.cityName; apply() } else locPerm.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Prayer.locate(ctx)) { city = p.cityName; reschedule() } else locPerm.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
         }) {
             Icon(Icons.Filled.MyLocation, null, tint = pal.gold, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
             Text(t("استخدام موقعي", "Use my location"), color = pal.gold)
         }
         FlowRow {
             Prayer.CITIES.forEach { c ->
-                Choice(c.name, city == c.name) { p.lat = c.lat; p.lng = c.lng; p.cityName = c.name; city = c.name; apply() }
+                Choice(c.name, city == c.name) { p.lat = c.lat; p.lng = c.lng; p.cityName = c.name; city = c.name; reschedule() }
             }
         }
         Text(t("طريقة الحساب:", "Calculation method:"), color = pal.muted, modifier = Modifier.padding(top = 6.dp))
         FlowRow {
-            Method.entries.forEachIndexed { i, m -> Choice(m.title, method == i) { method = i; p.method = i; apply() } }
+            Method.entries.forEachIndexed { i, m -> Choice(m.title, method == i) { method = i; p.method = i; reschedule() } }
         }
         Text(t("حساب العصر:", "Asr calculation:"), color = pal.muted, modifier = Modifier.padding(top = 6.dp))
         FlowRow {
-            Choice(t("الجمهور (المثل)", "Standard (Shafi'i, Maliki, Hanbali)"), !hanafi) { hanafi = false; p.hanafi = false; apply() }
-            Choice(t("الحنفي (المثلين)", "Hanafi"), hanafi) { hanafi = true; p.hanafi = true; apply() }
+            Choice(t("الجمهور (المثل)", "Standard (Shafi'i, Maliki, Hanbali)"), !hanafi) { hanafi = false; p.hanafi = false; reschedule() }
+            Choice(t("الحنفي (المثلين)", "Hanafi"), hanafi) { hanafi = true; p.hanafi = true; reschedule() }
         }
         Button(onClick = { PrayerScheduler.ask(ctx, 1, LocalDate.now().plusDays(1).toString()) },
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
@@ -715,7 +715,7 @@ fun AdhkarTab() {
                 Modifier.fillMaxWidth().padding(vertical = 5.dp)
                     .background(if (done) pal.gold.copy(alpha = .22f) else pal.card, RoundedCornerShape(16.dp))
                     .pointerInput(d.ar) {
-                        detectTapGestures(onTap = { counts[d.ar] = n + 1 }, onLongPress = { counts[d.ar] = 0 })
+                        detectTapGestures(onTap = { counts[d.ar] = (counts[d.ar] ?: 0) + 1 }, onLongPress = { counts[d.ar] = 0 })
                     }
                     .padding(14.dp)
             ) {

@@ -13,7 +13,7 @@ data class RItem(val id: String, val type: RType, val title: String, val text: S
 
 object Review {
     /** ضع بريدك هنا ليصل إليه الإبلاغ مباشرة؛ إن تُرك فارغاً يُفتح خيار المشاركة */
-    const val DEV_EMAIL = ""
+    const val DEV_EMAIL = "Toufik.bid2@gmail.com"
 
     fun items(): List<RItem> {
         val out = mutableListOf<RItem>()
