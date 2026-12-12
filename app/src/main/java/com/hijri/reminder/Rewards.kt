@@ -332,7 +332,7 @@ fun BadgeDialog(b: Badge, got: Boolean, s: PStats?, celebrate: Boolean, onClose:
                     color = pal.hadith, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
             }
         },
-        confirmButton = { Button(onClick = onClose) { Text(t("الحمد لله", "Alhamdulillah"), color = Color.Black) } }
+        confirmButton = { Button(onClick = onClose) { Text(t("موافق", "OK"), color = Color.Black) } }
     )
 }
 

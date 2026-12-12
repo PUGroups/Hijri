@@ -144,13 +144,13 @@ object AdhkarReminder {
         val body = t("«فَاذْكُرُونِي أَذْكُرْكُمْ» — اضغط لقراءتها مع العدّاد", "“So remember Me; I will remember you.” — tap to read with the counter")
         val open = PendingIntent.getActivity(ctx, 610, Intent(ctx, MainActivity::class.java).putExtra(OPEN_ADHKAR, if (evening) 2 else 1)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        runCatching {
+        if (Remind.notif(ctx)) runCatching {
             NotificationManagerCompat.from(ctx).notify(6000, NotificationCompat.Builder(ctx, Notifier.CH)
                 .setSmallIcon(R.drawable.ic_notification).setColor(0xFFD4AF37.toInt())
                 .setContentTitle(title).setContentText(body).setContentIntent(open).setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH).build())
         }
-        if (p.adhkarOverlay && Overlay.allowed(ctx)) Overlay.show(ctx, title, listOf(
+        if (Remind.card(ctx)) Overlay.show(ctx, title, listOf(
             Overlay.Action(t("اقرأها الآن", "Read now"), primary = true) { c ->
                 c.startActivity(Intent(c, MainActivity::class.java).putExtra(OPEN_ADHKAR, if (evening) 2 else 1)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))

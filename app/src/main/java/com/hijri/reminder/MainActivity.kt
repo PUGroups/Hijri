@@ -172,7 +172,15 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
     val req = NavReq.adhkar.intValue
     LaunchedEffect(req) { if (req > 0) tab = 2 }
     var canOverlay by remember { mutableStateOf(Overlay.allowed(ctx)) }
-    var showIntro by remember { mutableStateOf(!Overlay.allowed(ctx) && !prefs.overlayAsked) }
+    // يُطلب إذن الظهور فوق التطبيقات في كل فتح للتطبيق ما دام المستخدم اختار البطاقات ولم يمنحه
+    var showIntro by remember { mutableStateOf(!Overlay.allowed(ctx) && prefs.reminderStyle != 0) }
+    // إذن الإشعارات: يُطلب عند الفتح إن كانت الإشعارات مستعملة (اختياراً أو احتياطاً)
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33 && Remind.notif(ctx) &&
+            androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
@@ -246,8 +254,8 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
     if (party.isNotEmpty()) BadgeDialog(party.last(), true, null, celebrate = true) { Rewards.celebrate.value = emptyList() }
 
     if (showIntro) OverlayIntroDialog(
-        onOpen = { prefs.overlayAsked = true; showIntro = false; ctx.startActivity(Overlay.permissionIntent(ctx)) },
-        onLater = { prefs.overlayAsked = true; showIntro = false }
+        onOpen = { showIntro = false; ctx.startActivity(Overlay.permissionIntent(ctx)) },
+        onLater = { showIntro = false }
     )
 }
 
@@ -471,6 +479,7 @@ fun SettingsTab(
         }
 
         /* ---- الصلاة ---- */
+        item { ReminderStyleSettings(canOverlay) }
         item { AdhkarSettings() }
         item { PrayerSettings() }
 
@@ -676,7 +685,6 @@ fun PrayerSettings() {
     val pal = LocalPal.current
     val p = remember { Prefs(ctx) }
     var on by remember { mutableStateOf(p.prayerOn) }
-    var ov by remember { mutableStateOf(p.prayerOverlay) }
     var delay by remember { mutableIntStateOf(p.prayerDelay) }
     var method by remember { mutableIntStateOf(p.method) }
     var hanafi by remember { mutableStateOf(p.hanafi) }
@@ -690,10 +698,6 @@ fun PrayerSettings() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(t("تفعيل تذكير الصلاة", "Enable prayer reminder"), color = pal.ink, modifier = Modifier.weight(1f))
             Switch(checked = on, onCheckedChange = { on = it; p.prayerOn = it; reschedule() })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(t("إظهاره أيضاً كشريط فوق التطبيقات", "Also show as a bar over apps"), color = pal.ink, modifier = Modifier.weight(1f))
-            Switch(checked = ov, onCheckedChange = { ov = it; p.prayerOverlay = it })
         }
         Text(t("يسألك بعد دخول الوقت بـ:", "Ask me after the prayer time by:"), color = pal.muted, modifier = Modifier.padding(top = 6.dp))
         FlowRow {
@@ -951,21 +955,55 @@ fun AdhkarSettings() {
     val pal = LocalPal.current
     val p = remember { Prefs(ctx) }
     var on by remember { mutableStateOf(p.adhkarOn) }
-    var ov by remember { mutableStateOf(p.adhkarOverlay) }
     SectionTitle(Icons.Filled.WbSunny, t("تذكير أذكار الصباح والمساء", "Morning & evening adhkar reminder"))
     Box2 {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(t("تفعيل التذكير", "Enable reminder"), color = pal.ink, modifier = Modifier.weight(1f))
             Switch(checked = on, onCheckedChange = { on = it; p.adhkarOn = it; AdhkarReminder.scheduleNext(ctx) })
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(t("إظهاره أيضاً كبطاقة فوق التطبيقات", "Also show as a card over apps"), color = pal.ink, modifier = Modifier.weight(1f))
-            Switch(checked = ov, onCheckedChange = { ov = it; p.adhkarOverlay = it })
-        }
         Text(t("الصباح: بعد الفجر بـ 20 دقيقة. المساء: بعد العصر بـ 30 دقيقة.", "Morning: 20 min after Fajr. Evening: 30 min after Asr."),
             color = pal.muted, fontSize = 12.sp)
         Button(onClick = { AdhkarReminder.notify(ctx, MorningEvening.isEveningNow(ctx)) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
             IconLabel(Icons.Filled.NotificationsActive, t("تجربة التذكير", "Test reminder"))
+        }
+    }
+}
+
+
+/* ---------- طريقة التذكير ---------- */
+@Composable
+fun ReminderStyleSettings(canOverlay: Boolean) {
+    val ctx = LocalContext.current
+    val pal = LocalPal.current
+    val p = remember { Prefs(ctx) }
+    var style by remember { mutableIntStateOf(p.reminderStyle) }
+    SectionTitle(Icons.Filled.Tune, t("طريقة التذكير", "How to remind me"))
+    Box2 {
+        Text(t("تُطبَّق على تذكير الصلاة وأذكار الصباح والمساء والمناسبات.", "Applies to prayer, morning/evening adhkar and occasion reminders."),
+            color = pal.muted, fontSize = 12.sp)
+        listOf(
+            Triple(1, Icons.Filled.Layers, t("بطاقة فوق التطبيقات (مستحسن)", "Card over apps (recommended)")),
+            Triple(0, Icons.Filled.Notifications, t("إشعار فقط", "Notification only")),
+            Triple(2, Icons.Filled.DoneAll, t("الاثنان معاً", "Both"))
+        ).forEach { (v, ic, label) ->
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp)
+                    .background(if (style == v) pal.gold.copy(alpha = .22f) else pal.gold.copy(alpha = .06f), RoundedCornerShape(12.dp))
+                    .clickable { style = v; p.reminderStyle = v }.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = style == v, onClick = { style = v; p.reminderStyle = v })
+                Icon(ic, null, tint = pal.gold, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                Text(label, color = pal.ink, fontWeight = if (v == 1) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
+        if (style != 0 && !canOverlay) {
+            Text(t("البطاقات تحتاج إذن «الظهور فوق التطبيقات». إلى أن تمنحه ستصلك التذكيرات كإشعارات.",
+                "Cards need the “display over other apps” permission. Until granted, reminders arrive as notifications."),
+                color = pal.hadith, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp))
+            Button(onClick = { ctx.startActivity(Overlay.permissionIntent(ctx)) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                IconLabel(Icons.Filled.Layers, t("منح الإذن", "Grant permission"))
+            }
         }
     }
 }

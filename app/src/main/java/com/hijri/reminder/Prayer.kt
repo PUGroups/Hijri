@@ -242,8 +242,9 @@ object PrayerScheduler {
                 .putExtra(EXTRA_I, i).putExtra(EXTRA_DATE, date),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val canNotify = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (Remind.notif(ctx) && canNotify) {
         val n = NotificationCompat.Builder(ctx, Notifier.CH)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFFD4AF37.toInt())
@@ -259,7 +260,8 @@ object PrayerScheduler {
             .addAction(0, t("ذكّرني بعد 10 دقائق", "Remind me in 10 min"), action(PrayerActionReceiver.SNOOZE, 400 + i))
             .build()
         NotificationManagerCompat.from(ctx).notify(5000 + i, n)
-        if (p.prayerOverlay && Overlay.allowed(ctx))
+        }
+        if (Remind.card(ctx))
             Overlay.show(
                 ctx, (if (test) t("[تجربة] ", "[Test] ") else "") + t("هل أدّيت صلاة ${Prayer.name(i)} في وقتها؟", "Have you offered ${Prayer.name(i)} prayer at its time?"),
                 listOf(

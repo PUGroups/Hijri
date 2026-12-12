@@ -42,24 +42,19 @@ class Prefs(ctx: Context) {
     var overlayMode: Int // 0 ذكر، 1 الأيام وفوائدها، 2 كلاهما
         get() = p.getInt("ov_mode", 2)
         set(v) = p.edit().putInt("ov_mode", v).apply()
-    var overlayAsked: Boolean
-        get() = p.getBoolean("ov_asked", false)
-        set(v) = p.edit().putBoolean("ov_asked", v).apply()
+    /** طريقة التذكير: 0 إشعارات، 1 بطاقات فوق التطبيقات (مستحسن)، 2 الاثنان */
+    var reminderStyle: Int
+        get() = p.getInt("rem_style", 1)
+        set(v) = p.edit().putInt("rem_style", v).apply()
     var widgetExpanded: Boolean
         get() = p.getBoolean("w_exp", true)
         set(v) = p.edit().putBoolean("w_exp", v).apply()
     var adhkarOn: Boolean
         get() = p.getBoolean("ad_on", true)
         set(v) = p.edit().putBoolean("ad_on", v).apply()
-    var adhkarOverlay: Boolean
-        get() = p.getBoolean("ad_ov", true)
-        set(v) = p.edit().putBoolean("ad_ov", v).apply()
     var prayerOn: Boolean
         get() = p.getBoolean("pr_on", true)
         set(v) = p.edit().putBoolean("pr_on", v).apply()
-    var prayerOverlay: Boolean
-        get() = p.getBoolean("pr_ov", true)
-        set(v) = p.edit().putBoolean("pr_ov", v).apply()
     var prayerDelay: Int
         get() = p.getInt("pr_delay", 30)
         set(v) = p.edit().putInt("pr_delay", v).apply()
@@ -83,6 +78,14 @@ class Prefs(ctx: Context) {
     fun isOn(c: Cat) = p.getBoolean(c.name, true)
     fun set(c: Cat, on: Boolean) = p.edit().putBoolean(c.name, on).apply()
     fun enabled() = Cat.entries.filter { isOn(it) }.toSet()
+}
+
+/** يقرّر كيف يصل التذكير حسب اختيار المستخدم */
+object Remind {
+    /** بطاقة فوق التطبيقات: إن اختارها المستخدم وكان الإذن ممنوحاً */
+    fun card(ctx: Context) = Prefs(ctx).reminderStyle != 0 && Overlay.allowed(ctx)
+    /** إشعار: إن اختاره المستخدم، أو احتياطاً إن اختار البطاقات ولم يمنح الإذن */
+    fun notif(ctx: Context) = Prefs(ctx).reminderStyle != 1 || !Overlay.allowed(ctx)
 }
 
 object Notifier {
@@ -126,23 +129,25 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         Lang.load(prefs)
         val tomorrow = LocalDate.now().plusDays(1)
         val events = HijriEngine.eventsOn(tomorrow, prefs.adj).filter { prefs.isOn(it.cat) }
+        val ctx = applicationContext
+        val cards = mutableListOf<String>()
         events.forEachIndexed { i, e ->
             val fadl = Content.INFO[e.key]
-            Notifier.show(
-                applicationContext, tomorrow.hashCode() + i,
-                t("غداً: ${e.name}", "Tomorrow: ${e.name}"),
-                (fadl?.benefit ?: "") + "\n" + HijriEngine.hijri(tomorrow, prefs.adj)
-            )
+            val title = t("غداً: ${e.name}", "Tomorrow: ${e.name}")
+            if (Remind.notif(ctx)) Notifier.show(ctx, tomorrow.hashCode() + i, title,
+                (fadl?.benefit ?: "") + "\n" + HijriEngine.hijri(tomorrow, prefs.adj))
+            cards += title + (fadl?.benefit?.let { "\n$it" } ?: "")
         }
         // تذكير بدخول الشهر الحرام
         val h = HijriEngine.hijri(tomorrow, prefs.adj)
         if (h.day == 1 && h.month in HijriEngine.SACRED) {
-            Notifier.show(
-                applicationContext, 9999,
-                t("يدخل غداً شهر ${HijriEngine.month(h.month)} الحرام", "The sacred month of ${HijriEngine.month(h.month)} begins tomorrow"),
-                t("أكثِر من العمل الصالح واحذر الذنوب، فالذنب فيه أعظم والأجر فيه أعظم.", "Increase in good deeds and beware of sins: sin in it is graver and reward greater.")
-            )
+            val title = t("يدخل غداً شهر ${HijriEngine.month(h.month)} الحرام", "The sacred month of ${HijriEngine.month(h.month)} begins tomorrow")
+            val body = t("أكثِر من العمل الصالح واحذر الذنوب، فالذنب فيه أعظم والأجر فيه أعظم.", "Increase in good deeds and beware of sins: sin in it is graver and reward greater.")
+            if (Remind.notif(ctx)) Notifier.show(ctx, 9999, title, body)
+            cards += "$title\n$body"
         }
+        if (cards.isNotEmpty() && Remind.card(ctx))
+            Overlay.show(ctx, cards.joinToString("\n\n"), listOf(Overlay.Action(t("حسناً", "OK"), primary = true) { }))
         Widgets.updateAll(applicationContext)
         return Result.success()
     }
