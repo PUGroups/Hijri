@@ -48,6 +48,12 @@ class Prefs(ctx: Context) {
     var widgetExpanded: Boolean
         get() = p.getBoolean("w_exp", true)
         set(v) = p.edit().putBoolean("w_exp", v).apply()
+    var adhkarOn: Boolean
+        get() = p.getBoolean("ad_on", true)
+        set(v) = p.edit().putBoolean("ad_on", v).apply()
+    var adhkarOverlay: Boolean
+        get() = p.getBoolean("ad_ov", true)
+        set(v) = p.edit().putBoolean("ad_ov", v).apply()
     var prayerOn: Boolean
         get() = p.getBoolean("pr_on", true)
         set(v) = p.edit().putBoolean("pr_on", v).apply()
@@ -74,7 +80,7 @@ class Prefs(ctx: Context) {
         set(v) = p.edit().putString("city", v).apply()
     fun prayed(date: String, i: Int) = p.getBoolean("prayed_${date}_$i", false)
     fun setPrayed(date: String, i: Int, v: Boolean) = p.edit().putBoolean("prayed_${date}_$i", v).apply()
-    fun isOn(c: Cat) = p.getBoolean(c.name, c != Cat.MONTHU)
+    fun isOn(c: Cat) = p.getBoolean(c.name, true)
     fun set(c: Cat, on: Boolean) = p.edit().putBoolean(c.name, on).apply()
     fun enabled() = Cat.entries.filter { isOn(it) }.toSet()
 }

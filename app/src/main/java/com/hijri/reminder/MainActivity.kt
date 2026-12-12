@@ -76,13 +76,24 @@ val Ink: Color @Composable get() = LocalPal.current.ink
 val Muted: Color @Composable get() = LocalPal.current.muted
 val Card: Color @Composable get() = LocalPal.current.card
 
+/** طلب فتح قسم معيّن من إشعار (1 الصباح، 2 المساء) */
+object NavReq { val adhkar = mutableIntStateOf(0) }
+
 class MainActivity : ComponentActivity() {
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        intent.getIntExtra(AdhkarReminder.OPEN_ADHKAR, 0).let { if (it > 0) NavReq.adhkar.intValue = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Notifier.createChannel(this)
         ReminderWorker.schedule(this)
         DhikrWorker.schedule(this)
+        Prayer.initDefaults(this)
         PrayerScheduler.scheduleNext(this)
+        AdhkarReminder.scheduleNext(this)
+        intent?.getIntExtra(AdhkarReminder.OPEN_ADHKAR, 0)?.let { if (it > 0) NavReq.adhkar.intValue = it }
         val prefs = Prefs(this)
         Thread { HijriEngine.warmUp(prefs.adj); Widgets.updateAll(this) }.start()
         Lang.load(prefs)
@@ -158,12 +169,15 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
     var adj by remember { mutableIntStateOf(prefs.adj) }
     var enabled by remember { mutableStateOf(prefs.enabled()) }
     var tab by remember { mutableIntStateOf(0) }
+    var showRewards by remember { mutableStateOf(false) }
+    val req = NavReq.adhkar.intValue
+    LaunchedEffect(req) { if (req > 0) tab = 2 }
     var canOverlay by remember { mutableStateOf(Overlay.allowed(ctx)) }
     var showIntro by remember { mutableStateOf(!Overlay.allowed(ctx) && !prefs.overlayAsked) }
 
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
-        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) canOverlay = Overlay.allowed(ctx) }
+        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) { canOverlay = Overlay.allowed(ctx); Rewards.check(ctx) } }
         owner.lifecycle.addObserver(o)
         onDispose { owner.lifecycle.removeObserver(o) }
     }
@@ -180,6 +194,7 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
                 TextButton(onClick = { onLang(if (lang == "en") "ar" else "en") }) {
                     Text(if (lang == "en") "ع" else "EN", color = Gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
+                IconButton(onClick = { showRewards = true }) { Icon(Icons.Filled.EmojiEvents, t("الأوسمة", "Badges"), tint = Gold) }
                 ThemeIcon(Icons.Filled.BrightnessAuto, t("النظام", "System"), theme == 0) { onTheme(0) }
                 ThemeIcon(Icons.Filled.LightMode, t("فاتح", "Light"), theme == 1) { onTheme(1) }
                 ThemeIcon(Icons.Filled.DarkMode, t("داكن", "Dark"), theme == 2) { onTheme(2) }
@@ -201,7 +216,15 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
             }
             Spacer(Modifier.height(8.dp))
             when (tab) {
-                0 -> TodayTab(today, h, adj, enabled) { tab = 1 }
+                0 -> Column {
+                    var sub by remember { mutableIntStateOf(0) }
+                    Segment(listOf(t("اليوم", "Today"), t("الإحصائية", "Stats"), t("القبلة", "Qibla")), sub) { sub = it }
+                    when (sub) {
+                        0 -> TodayTab(today, h, adj, enabled, onRewards = { showRewards = true }) { tab = 1 }
+                        1 -> StatsTab()
+                        else -> QiblaTab()
+                    }
+                }
                 1 -> Column {
                     var sub by remember { mutableIntStateOf(0) }
                     Segment(listOf(t("الشهر", "Month"), t("المناسبات القادمة", "Upcoming")), sub) { sub = it }
@@ -218,6 +241,10 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
             }
         }
     }
+
+    if (showRewards) RewardsScreen { showRewards = false }
+    val party = Rewards.celebrate.value
+    if (party.isNotEmpty()) BadgeDialog(party.last(), true, null, celebrate = true) { Rewards.celebrate.value = emptyList() }
 
     if (showIntro) OverlayIntroDialog(
         onOpen = { prefs.overlayAsked = true; showIntro = false; ctx.startActivity(Overlay.permissionIntent(ctx)) },
@@ -273,7 +300,7 @@ fun IconLabel(icon: ImageVector, text: String, color: Color = Color.Black) {
 }
 
 @Composable
-fun TodayTab(today: LocalDate, h: HDate, adj: Int, enabled: Set<Cat>, onOpenCalendar: () -> Unit) {
+fun TodayTab(today: LocalDate, h: HDate, adj: Int, enabled: Set<Cat>, onRewards: () -> Unit = {}, onOpenCalendar: () -> Unit) {
     val g = today.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Lang.locale))
     LazyColumn {
         item {
@@ -295,6 +322,7 @@ fun TodayTab(today: LocalDate, h: HDate, adj: Int, enabled: Set<Cat>, onOpenCale
             }
         }
         item { PrayersCard(today) }
+        item { RewardsEntry(onRewards) }
         item { HaramCard(today, h, adj) }
     }
 }
@@ -444,6 +472,7 @@ fun SettingsTab(
         }
 
         /* ---- الصلاة ---- */
+        item { AdhkarSettings() }
         item { PrayerSettings() }
 
         /* ---- الإشعارات ---- */
@@ -627,6 +656,7 @@ fun PrayersCard(today: LocalDate) {
                     .background(if (done[i]) pal.gold.copy(alpha = .22f) else pal.gold.copy(alpha = .06f), RoundedCornerShape(12.dp))
                     .clickable(enabled = started) {
                         prefs.setPrayed(key, i, !done[i]); done = (0..4).map { prefs.prayed(key, it) }
+                        Rewards.check(ctx)
                     }.padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -679,12 +709,21 @@ fun PrayerSettings() {
             Icon(Icons.Filled.MyLocation, null, tint = pal.gold, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
             Text(t("استخدام موقعي", "Use my location"), color = pal.gold)
         }
+        var cq by remember { mutableStateOf("") }
+        OutlinedTextField(value = cq, onValueChange = { cq = it }, singleLine = true,
+            leadingIcon = { Icon(Icons.Filled.Search, null) },
+            placeholder = { Text(t("ابحث عن مدينة (${Prayer.CITIES.size} مدينة)", "Search a city (${Prayer.CITIES.size} cities)")) },
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+        val shown = Prayer.CITIES.filter { cq.isBlank() || it.ar.contains(cq) || it.en.contains(cq, true) }.take(if (cq.isBlank()) 10 else 30)
         FlowRow {
-            Prayer.CITIES.forEach { c ->
-                Choice(c.name, city == c.name) { p.lat = c.lat; p.lng = c.lng; p.cityName = c.name; city = c.name; reschedule() }
+            shown.forEach { c ->
+                Choice(c.name, city == c.name) {
+                    p.lat = c.lat; p.lng = c.lng; p.cityName = c.name; city = c.name
+                    method = Method.forCountry(c.cc).ordinal; p.method = method; reschedule()
+                }
             }
         }
-        Text(t("طريقة الحساب:", "Calculation method:"), color = pal.muted, modifier = Modifier.padding(top = 6.dp))
+        Text(t("طريقة الحساب (تُختار تلقائياً حسب الدولة، ويمكنك تغييرها):", "Calculation method (auto-selected by country; you can change it):"), color = pal.muted, modifier = Modifier.padding(top = 6.dp))
         FlowRow {
             Method.entries.forEachIndexed { i, m -> Choice(m.title, method == i) { method = i; p.method = i; reschedule() } }
         }
@@ -693,7 +732,7 @@ fun PrayerSettings() {
             Choice(t("الجمهور (المثل)", "Standard (Shafi'i, Maliki, Hanbali)"), !hanafi) { hanafi = false; p.hanafi = false; reschedule() }
             Choice(t("الحنفي (المثلين)", "Hanafi"), hanafi) { hanafi = true; p.hanafi = true; reschedule() }
         }
-        Button(onClick = { PrayerScheduler.ask(ctx, 1, LocalDate.now().plusDays(1).toString()) },
+        Button(onClick = { PrayerScheduler.ask(ctx, PrayerScheduler.lastStarted(ctx), LocalDate.now().toString(), test = true) },
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
             IconLabel(Icons.Filled.NotificationsActive, t("تجربة تذكير الصلاة", "Test prayer reminder"))
         }
@@ -707,6 +746,57 @@ fun PrayerSettings() {
 /* ---------- الأذكار مع عدّاد التسبيح ---------- */
 @Composable
 fun AdhkarTab() {
+    val ctx = LocalContext.current
+    val req = NavReq.adhkar.intValue
+    var sub by remember { mutableIntStateOf(if (req > 0) req - 1 else if (MorningEvening.isEveningNow(ctx)) 1 else 0) }
+    LaunchedEffect(req) { if (req > 0) { sub = req - 1; NavReq.adhkar.intValue = 0 } }
+    Column {
+        Segment(listOf(t("أذكار الصباح", "Morning"), t("أذكار المساء", "Evening"), t("تسبيح وأدعية", "Tasbih & duas")), sub) { sub = it }
+        if (sub == 2) GeneralAdhkar() else MorningEveningList(evening = sub == 1)
+    }
+}
+
+@Composable
+fun MorningEveningList(evening: Boolean) {
+    val pal = LocalPal.current
+    val counts = remember(evening) { mutableStateMapOf<Int, Int>() }
+    val list = remember(evening) { MorningEvening.forTime(evening) }
+    val doneAll = list.indices.count { (counts[it] ?: 0) >= list[it].count }
+    LazyColumn {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                Icon(if (evening) Icons.Filled.NightsStay else Icons.Filled.WbSunny, null, tint = pal.gold, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(t("المس البطاقة للعدّ، والمطوّل لإعادة العدّاد.", "Tap to count; long-press to reset."), color = pal.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text("$doneAll/${list.size}", color = pal.gold, fontWeight = FontWeight.Bold)
+            }
+            LinearProgressIndicator(progress = { doneAll / list.size.toFloat() }, color = pal.gold, trackColor = pal.card,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp))
+        }
+        items(list.size, key = { "${evening}-$it" }) { i ->
+            val d = list[i]; val n = counts[i] ?: 0; val done = n >= d.count
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                    .background(if (done) pal.gold.copy(alpha = .22f) else pal.card, RoundedCornerShape(16.dp))
+                    .pointerInput(i, evening) {
+                        detectTapGestures(onTap = { counts[i] = ((counts[i] ?: 0) + 1).coerceAtMost(d.count) }, onLongPress = { counts[i] = 0 })
+                    }.padding(14.dp)
+            ) {
+                Text(d.text(evening), color = pal.ink, fontSize = 19.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold,
+                    style = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl), modifier = Modifier.fillMaxWidth())
+                if (Lang.en) Text(d.meaning(evening), color = pal.ink, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 6.dp))
+                Text(t(d.srcAr, d.srcEn), color = pal.hadith, fontSize = 13.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 8.dp))
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (done) Icons.Filled.CheckCircle else Icons.Filled.TouchApp, null, tint = pal.gold, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp)); Text("$n / ${d.count}", color = pal.gold, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun GeneralAdhkar() {
     val pal = LocalPal.current
     var cat by remember { mutableStateOf(DhikrCat.TASBIH) }
     val counts = remember { mutableStateMapOf<String, Int>() }
@@ -851,6 +941,32 @@ fun Segment(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                     .clickable { onSelect(i) }.padding(vertical = 9.dp),
                 contentAlignment = Alignment.Center
             ) { Text(o, color = if (i == selected) Color.Black else pal.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1) }
+        }
+    }
+}
+
+
+@Composable
+fun AdhkarSettings() {
+    val ctx = LocalContext.current
+    val pal = LocalPal.current
+    val p = remember { Prefs(ctx) }
+    var on by remember { mutableStateOf(p.adhkarOn) }
+    var ov by remember { mutableStateOf(p.adhkarOverlay) }
+    SectionTitle(Icons.Filled.WbSunny, t("تذكير أذكار الصباح والمساء", "Morning & evening adhkar reminder"))
+    Box2 {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(t("تفعيل التذكير", "Enable reminder"), color = pal.ink, modifier = Modifier.weight(1f))
+            Switch(checked = on, onCheckedChange = { on = it; p.adhkarOn = it; AdhkarReminder.scheduleNext(ctx) })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(t("إظهاره أيضاً كبطاقة فوق التطبيقات", "Also show as a card over apps"), color = pal.ink, modifier = Modifier.weight(1f))
+            Switch(checked = ov, onCheckedChange = { ov = it; p.adhkarOverlay = it })
+        }
+        Text(t("الصباح: بعد الفجر بـ 20 دقيقة. المساء: بعد العصر بـ 30 دقيقة.", "Morning: 20 min after Fajr. Evening: 30 min after Asr."),
+            color = pal.muted, fontSize = 12.sp)
+        Button(onClick = { AdhkarReminder.notify(ctx, MorningEvening.isEveningNow(ctx)) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            IconLabel(Icons.Filled.NotificationsActive, t("تجربة التذكير", "Test reminder"))
         }
     }
 }

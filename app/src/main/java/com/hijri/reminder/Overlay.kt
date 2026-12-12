@@ -28,7 +28,9 @@ object Overlay {
         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    fun show(ctx: Context, text: String) {
+    data class Action(val label: String, val primary: Boolean = false, val run: (Context) -> Unit)
+
+    fun show(ctx: Context, text: String, actions: List<Action> = emptyList()) {
         val app = ctx.applicationContext
         if (!allowed(app)) return
         Handler(Looper.getMainLooper()).post {
@@ -53,9 +55,15 @@ object Overlay {
                 }
                 elevation = 8 * dp
             }
+            val card = android.widget.LinearLayout(app).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                background = tv.background; tv.background = null
+                elevation = 8 * dp
+                addView(tv)
+            }
             val box = FrameLayout(app).apply {
                 setPadding((12 * dp).toInt(), 0, (12 * dp).toInt(), 0)
-                addView(tv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
             val lp = WindowManager.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -68,12 +76,39 @@ object Overlay {
                 if (box.isAttachedToWindow) runCatching { wm.removeView(box) }
                 if (current === box) current = null
             }
-            tv.setOnClickListener { box.animate().alpha(0f).translationY(-20 * dp).setDuration(200).withEndAction { remove() } }
+            fun dismiss() { box.animate().alpha(0f).translationY(-20 * dp).setDuration(200).withEndAction { remove() } }
+            tv.setOnClickListener { dismiss() }
+            if (actions.isNotEmpty()) {
+                val row = android.widget.LinearLayout(app).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    layoutDirection = if (Lang.en) View.LAYOUT_DIRECTION_LTR else View.LAYOUT_DIRECTION_RTL
+                    setPadding((10 * dp).toInt(), 0, (10 * dp).toInt(), (10 * dp).toInt())
+                }
+                actions.forEach { a ->
+                    val b = TextView(app).apply {
+                        this.text = a.label
+                        textSize = 14f
+                        gravity = Gravity.CENTER
+                        setTextColor(if (a.primary) 0xFF111111.toInt() else 0xFFF3EFE3.toInt())
+                        setPadding((12 * dp).toInt(), (9 * dp).toInt(), (12 * dp).toInt(), (9 * dp).toInt())
+                        background = GradientDrawable().apply {
+                            cornerRadius = 14 * dp
+                            if (a.primary) setColor(0xFFD4AF37.toInt())
+                            else { setColor(0x33FFFFFF); setStroke((1 * dp).toInt(), 0x99D4AF37.toInt()) }
+                        }
+                        setOnClickListener { a.run(app); dismiss() }
+                    }
+                    row.addView(b, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginStart = (4 * dp).toInt(); marginEnd = (4 * dp).toInt()
+                    })
+                }
+                card.addView(row)
+            }
             box.alpha = 0f
             box.translationY = -20 * dp
             runCatching { wm.addView(box, lp); current = box }
             box.animate().alpha(1f).translationY(0f).setDuration(300)
-            box.postDelayed({ remove() }, 12_000)
+            box.postDelayed({ remove() }, if (actions.isEmpty()) 12_000L else 60_000L)
         }
     }
 }
