@@ -5,7 +5,8 @@ import android.content.Intent
 import android.os.Build
 
 enum class RType(val ar: String, val en: String) {
-    AYAH("آيات", "Verses"), HADITH("أحاديث", "Hadith"), DHIKR("أذكار وأدعية", "Adhkar & duas");
+    AYAH("آيات", "Verses"), HADITH("أحاديث", "Hadith"), DHIKR("أذكار وأدعية", "Adhkar & duas"),
+    MORNING("أذكار الصباح والمساء", "Morning & evening adhkar");
     val title get() = t(ar, en)
 }
 
@@ -25,6 +26,16 @@ object Review {
                 out += RItem("dhikr-${cat.name}-$i", if (isAyah) RType.AYAH else RType.DHIKR, cat.title,
                     if (Lang.en) "${d.ar}\n${d.en}" else d.ar, t(d.srcAr, d.srcEn))
             }
+        }
+        MorningEvening.LIST.forEachIndexed { i, d ->
+            val title = when (d.`when`) { 2 -> t("أذكار المساء", "Evening adhkar"); else -> t("أذكار الصباح والمساء", "Morning & evening adhkar") }
+            val text = buildString {
+                append(d.ar)
+                if (d.eveningAr != null) append("\n\n" + t("وفي المساء:", "In the evening:") + "\n" + d.eveningAr)
+                if (Lang.en) { append("\n\n" + d.en); if (d.eveningEn != null) append("\n\n" + d.eveningEn) }
+            }
+            val count = if (d.count > 1) t("  [العدد: ${d.count}]", "  [count: ${d.count}]") else ""
+            out += RItem("morning-$i", RType.MORNING, title, text, t(d.srcAr, d.srcEn) + count)
         }
         Content.INFO_AR.forEach { (k, f) ->
             if (k == "haram") return@forEach

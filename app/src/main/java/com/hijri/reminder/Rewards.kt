@@ -38,7 +38,7 @@ import java.time.LocalDate
 import kotlin.math.*
 
 /* ===================== البيانات ===================== */
-enum class Art { SEED, BUD, FLOWER, BOUQUET, GARDEN, SUN, SHIELD, CROWN }
+enum class Art { SEED, BUD, FLOWER, BOUQUET, GARDEN, SHIELD, CROWN }
 
 data class PStats(val total: Int, val fullDays: Int, val curStreak: Int, val maxStreak: Int, val fajrMax: Int)
 
@@ -62,11 +62,11 @@ object Rewards {
         Badge("day", "زهرة اليوم", "Flower of the day", "أدّيت الصلوات الخمس في يوم واحد", "All five prayers in one day", Art.FLOWER, PINK, 1) { it.fullDays },
         Badge("s3", "برعم الثبات", "Bud of steadfastness", "3 أيام متتالية بالصلوات الخمس", "3 days in a row, 5/5", Art.BUD, LILAC, 3) { it.maxStreak },
         Badge("s7", "وردة الأسبوع", "Rose of the week", "7 أيام متتالية بالصلوات الخمس", "7 days in a row, 5/5", Art.FLOWER, ROSE, 7) { it.maxStreak },
-        Badge("f7", "نور الفجر", "Light of Fajr", "صلاة الفجر 7 أيام متتالية", "Fajr 7 days in a row", Art.SUN, SUNC, 7) { it.fajrMax },
+        Badge("f7", "زهرة الفجر", "Flower of Fajr", "صلاة الفجر 7 أيام متتالية", "Fajr 7 days in a row", Art.FLOWER, Color(0xFFFFF3C4), 7) { it.fajrMax },
         Badge("s14", "باقة المحافظة", "Bouquet of devotion", "14 يوماً متتالية بالصلوات الخمس", "14 days in a row, 5/5", Art.BOUQUET, ROSE, 14) { it.maxStreak },
         Badge("t100", "الدرع البرونزي", "Bronze shield", "100 صلاة مسجّلة في وقتها", "100 prayers on time", Art.SHIELD, BRONZE, 100) { it.total },
         Badge("s30", "حديقة الشهر", "Garden of the month", "30 يوماً متتالية بالصلوات الخمس", "30 days in a row, 5/5", Art.GARDEN, PINK, 30) { it.maxStreak },
-        Badge("f30", "حارس الفجر", "Guardian of Fajr", "صلاة الفجر 30 يوماً متتالية", "Fajr 30 days in a row", Art.SUN, GOLD, 30) { it.fajrMax },
+        Badge("f30", "بركة الفجر", "Blessing of Fajr", "صلاة الفجر 30 يوماً متتالية", "Fajr 30 days in a row", Art.BOUQUET, SUNC, 30) { it.fajrMax },
         Badge("t500", "الدرع الفضي", "Silver shield", "500 صلاة مسجّلة في وقتها", "500 prayers on time", Art.SHIELD, SILVER, 500) { it.total },
         Badge("t1000", "الدرع الذهبي", "Golden shield", "1000 صلاة مسجّلة في وقتها", "1000 prayers on time", Art.SHIELD, GOLD, 1000) { it.total },
         Badge("s100", "تاج المئة يوم", "Crown of 100 days", "100 يوم متتالٍ بالصلوات الخمس", "100 days in a row, 5/5", Art.CROWN, EMERALD, 100) { it.maxStreak },
@@ -210,14 +210,6 @@ fun BadgeArt(b: Badge, locked: Boolean, modifier: Modifier = Modifier) {
                     val top = Offset(c.x + r * dx, c.y - r * (if (i % 2 == 0) .1f else .3f))
                     stem(Offset(top.x, c.y + r * .5f), top, r * .05f); flower(top, r * .24f, fc, 6)
                 }
-            }
-            Art.SUN -> {
-                for (i in 0 until 12) rotate(i * 30f, c) {
-                    drawLine(col, Offset(c.x, c.y - r * .55f), Offset(c.x, c.y - r * .8f), strokeWidth = r * .08f)
-                }
-                drawCircle(col, r * .42f, c)
-                drawCircle(Color(0xFFFFE08A), r * .3f, c)
-                drawRect(Color(0xFF1D4036).copy(alpha = .7f), Offset(c.x - r, c.y + r * .25f), Size(r * 2, r * .1f))
             }
             Art.SHIELD, Art.CROWN -> {
                 val w = r * 1.35f; val h = r * 1.6f
