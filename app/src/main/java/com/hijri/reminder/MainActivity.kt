@@ -54,7 +54,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 /* ---------- الألوان والأوضاع ---------- */
 data class Pal(
@@ -95,7 +94,7 @@ class MainActivity : ComponentActivity() {
         AdhkarReminder.scheduleNext(this)
         intent?.getIntExtra(AdhkarReminder.OPEN_ADHKAR, 0)?.let { if (it > 0) NavReq.adhkar.intValue = it }
         val prefs = Prefs(this)
-        Thread { HijriEngine.warmUp(prefs.adj); Widgets.updateAll(this) }.start()
+        Thread { HijriEngine.warmUp(prefs.adj, prefs.enabled()); Widgets.updateAll(this) }.start()
         Lang.load(prefs)
         setContent {
             var theme by remember { mutableIntStateOf(prefs.theme) }

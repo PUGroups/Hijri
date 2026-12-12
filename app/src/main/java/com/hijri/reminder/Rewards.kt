@@ -40,7 +40,7 @@ import kotlin.math.*
 /* ===================== البيانات ===================== */
 enum class Art { SEED, BUD, FLOWER, BOUQUET, GARDEN, SHIELD, CROWN }
 
-data class PStats(val total: Int, val fullDays: Int, val curStreak: Int, val maxStreak: Int, val fajrMax: Int)
+data class PStats(val total: Int, val fullDays: Int, val maxStreak: Int, val fajrMax: Int)
 
 data class Badge(
     val id: String, val ar: String, val en: String, val descAr: String, val descEn: String,
@@ -82,7 +82,7 @@ object Rewards {
             if (c == 5) { full++; run++; maxRun = max(maxRun, run) } else if (back != 0) run = 0
             if (p.prayed(d, 0)) { fRun++; fMax = max(fMax, fRun) } else if (back != 0) fRun = 0
         }
-        return PStats(total, full, run, maxRun, fMax)
+        return PStats(total, full, maxRun, fMax)
     }
 
     fun earnedIds(ctx: Context): Set<String> { val s = stats(ctx); return BADGES.filter { it.earned(s) }.map { it.id }.toSet() }
@@ -300,7 +300,6 @@ fun BadgeDialog(b: Badge, got: Boolean, s: PStats?, celebrate: Boolean, onClose:
     val pal = LocalPal.current
     val inf = rememberInfiniteTransition(label = "c")
     val tm by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "t")
-    val pop by animateFloatAsState(if (celebrate) 1f else 1f, tween(500), label = "p")
     AlertDialog(
         onDismissRequest = onClose,
         containerColor = if (pal.dark) Color(0xFF17302A) else Color.White,
@@ -319,7 +318,7 @@ fun BadgeDialog(b: Badge, got: Boolean, s: PStats?, celebrate: Boolean, onClose:
                             }
                         }
                     }
-                    BadgeArt(b, !got, Modifier.size(150.dp * pop))
+                    BadgeArt(b, !got, Modifier.size(150.dp))
                 }
                 if (celebrate && got) Text(t("مبارك! حصلت على وسام جديد", "Congratulations! New badge"), color = pal.gold, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(b.title, color = pal.ink, fontWeight = FontWeight.Bold, fontSize = 20.sp, textAlign = TextAlign.Center)

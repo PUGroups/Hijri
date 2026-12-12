@@ -109,5 +109,5 @@ object HijriEngine {
     }
 
     /** يُستدعى عند فتح التطبيق في الخلفية لتجهيز الذاكرة المؤقتة */
-    fun warmUp(adj: Int) { upcoming(LocalDate.now(), 400, adj, Cat.entries.toSet()) }
+    fun warmUp(adj: Int, enabled: Set<Cat>) { upcoming(LocalDate.now(), 400, adj, enabled) }
 }

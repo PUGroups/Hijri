@@ -11,7 +11,6 @@ import android.widget.RemoteViews
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 object Widgets {
     const val TOGGLE = "com.hijri.reminder.TOGGLE_WIDGET"

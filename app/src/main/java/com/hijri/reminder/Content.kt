@@ -85,17 +85,6 @@ object Content {
         "اغتنمها بالتوبة الصادقة وردّ المظالم إلى أهلها، فهي موسم لتجديد العهد مع الله ومحاسبة النفس."
     )
 
-    val DHIKR = listOf(
-        "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ",
-        "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
-        "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ",
-        "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
-        "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
-        "سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ",
-        "حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ",
-        "رَبِّ اغْفِرْ لِي وَتُبْ عَلَيَّ إِنَّكَ أَنْتَ التَّوَّابُ الرَّحِيمُ",
-        "لَا إِلَهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ",
-    )
 
     /* ===== English — translations of meaning:
        Qur'an: Sahih International. Hadith: sunnah.com English translations. ===== */
@@ -160,18 +149,6 @@ object Content {
         "Seize them with sincere repentance and returning rights to their owners — a season to renew your covenant with Allah."
     ) else HARAM_TIPS_AR
 
-    /** معاني الأذكار بالإنجليزية بنفس ترتيب DHIKR */
-    val DHIKR_EN = listOf(
-        "Glory and praise be to Allah; glory be to Allah, the Almighty.",
-        "None has the right to be worshipped but Allah alone, without partner. His is the dominion and His is the praise, and He is over all things competent.",
-        "I seek Allah's forgiveness and repent to Him.",
-        "O Allah, send prayers and peace upon our Prophet Muhammad.",
-        "There is no might nor power except with Allah.",
-        "Glory be to Allah, praise be to Allah, none has the right to be worshipped but Allah, and Allah is the Greatest.",
-        "Allah is sufficient for me; there is no deity except Him; upon Him I rely. (Qur'an 9:129)",
-        "My Lord, forgive me and accept my repentance; You are the Accepting of repentance, the Merciful.",
-        "There is no deity except You; glory be to You; indeed I have been of the wrongdoers. (Qur'an 21:87)",
-    )
     fun randomDhikr(): String {
         val d = Adhkar.random()
         return if (Lang.en) "${d.ar}\n${d.en}" else d.ar
