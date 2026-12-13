@@ -31,8 +31,6 @@ object Overlay {
     data class Action(val label: String, val primary: Boolean = false, val run: (Context) -> Unit)
 
     /** رنّة هادئة و/أو اهتزاز عند ظهور البطاقة، مع احترام الوضع الصامت للهاتف */
-    /** رنّة احتياطية فقط: حين لا يوجد تسجيل للتذكير أو لم يُختر ملف */
-    private val FALLBACK = R.raw.chime_1_bell
 
     /**
      * صوت ظهور البطاقة: 4 صوت ينطق التذكير، 6 ملف من الهاتف.
@@ -41,11 +39,13 @@ object Overlay {
     fun chime(ctx: Context, mode: Int = Prefs(ctx).cardSound, voice: String? = null) {
         val am = ctx.getSystemService(android.media.AudioManager::class.java)
         if (am.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) return
-        val src: Any = when (mode) {
-            6 -> Prefs(ctx).customSound?.let { android.net.Uri.parse(it) } ?: (voice?.let { Voice.res(ctx, it) } ?: FALLBACK)
-            else -> voice?.let { Voice.res(ctx, it) } ?: FALLBACK
+        // الاحتياط: صوت «فائدة اليوم» حين لا يوجد تسجيل خاص بالتذكير
+        val spoken = Voice.res(ctx, voice ?: "benefit_today") ?: Voice.res(ctx, "benefit_today")
+        val src: Any? = when (mode) {
+            6 -> Prefs(ctx).customSound?.let { android.net.Uri.parse(it) } ?: spoken
+            else -> spoken
         }
-        playQueue(ctx, listOf(src))
+        src?.let { playQueue(ctx, listOf(it)) }
     }
 
     private var player: android.media.MediaPlayer? = null
@@ -162,7 +162,7 @@ object DhikrText {
         val p = Prefs(ctx)
         Lang.load(p)
         val useDays = when (p.overlayMode) { 0 -> false; 1 -> true; else -> (0..1).random() == 1 }
-        lastVoice = if (useDays) null else "dhikr_time"
+        lastVoice = if (useDays) "benefit_today" else "dhikr_time"
         return if (useDays) dayText(p) else Content.randomDhikr()
     }
 
