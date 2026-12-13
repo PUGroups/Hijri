@@ -157,7 +157,7 @@ object AdhkarReminder {
                 NotificationManagerCompat.from(c).cancel(6000)
             },
             Overlay.Action(t("لاحقاً", "Later")) { }
-        ))
+        ), voice = if (evening) "adhkar_evening" else "adhkar_morning")
     }
 }
 

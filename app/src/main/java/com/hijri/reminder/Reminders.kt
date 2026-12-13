@@ -43,6 +43,16 @@ class Prefs(ctx: Context) {
         get() = p.getInt("ov_mode", 2)
         set(v) = p.edit().putInt("ov_mode", v).apply()
     /** طريقة التذكير: 0 إشعارات، 1 بطاقات فوق التطبيقات (مستحسن)، 2 الاثنان */
+    /** صوت البطاقة: 4 صوت ينطق التذكير، 6 ملف من الهاتف (القيم القديمة تتحوّل إلى الصوت) */
+    var cardSound: Int
+        get() = if (p.getInt("card_sound", 4) == 6) 6 else 4
+        set(v) = p.edit().putInt("card_sound", v).apply()
+    var customSound: String?
+        get() = p.getString("custom_sound", null)
+        set(v) = p.edit().putString("custom_sound", v).apply()
+    var nearOn: Boolean
+        get() = p.getBoolean("near_on", true)
+        set(v) = p.edit().putBoolean("near_on", v).apply()
     var reminderStyle: Int
         get() = p.getInt("rem_style", 1)
         set(v) = p.edit().putInt("rem_style", v).apply()
@@ -146,8 +156,18 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             if (Remind.notif(ctx)) Notifier.show(ctx, 9999, title, body)
             cards += "$title\n$body"
         }
+        // التذكير قبل المناسبات بشهر وبعشرين يوماً
+        val near = if (prefs.nearOn) Voice.nearOn(LocalDate.now(), prefs.adj) else emptyList()
+        near.forEachIndexed { i, n ->
+            if (Remind.notif(ctx)) Notifier.show(ctx, 8000 + i, t(n.ar, n.en), t("استعدّ لها بالنية والعمل الصالح.", "Prepare for it with intention and good deeds."))
+            cards += t(n.ar, n.en)
+        }
+        // صوت أول تذكير في البطاقة
+        val voice = events.firstNotNullOfOrNull { Voice.forEvent(it) }
+            ?: Voice.forSacred(h.month).takeIf { h.day == 1 }
+            ?: near.firstOrNull()?.key
         if (cards.isNotEmpty() && Remind.card(ctx))
-            Overlay.show(ctx, cards.joinToString("\n\n"), listOf(Overlay.Action(t("حسناً", "OK"), primary = true) { }))
+            Overlay.show(ctx, cards.joinToString("\n\n"), listOf(Overlay.Action(t("حسناً", "OK"), primary = true) { }), voice)
         Widgets.updateAll(applicationContext)
         return Result.success()
     }

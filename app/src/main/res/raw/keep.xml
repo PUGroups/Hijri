@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- تُستدعى الأصوات بالاسم، فنمنع حذفها عند ضغط نسخة release -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/v_ar_*,@raw/v_en_*" />

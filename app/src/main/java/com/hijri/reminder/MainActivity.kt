@@ -439,7 +439,7 @@ fun SettingsTab(
     LazyColumn {
         /* ---- شريط الذكر فوق التطبيقات ---- */
         item {
-            SectionTitle(Icons.Filled.AutoAwesome, t("شريط الذكر فوق التطبيقات", "Dhikr bar over apps"))
+            SectionTitle(Icons.Filled.AutoAwesome, t("البطاقات فوق التطبيقات", "Cards over apps"))
             Box2 {
                 if (!canOverlay) {
                     Text(t("لم يُمنح إذن الظهور فوق التطبيقات بعد. افتح الإعدادات وفعّل «السماح بالظهور فوق التطبيقات» للتقويم الهجري.", "Display-over-apps permission is not granted yet. Open settings and turn on “Allow display over other apps” for Hijri Calendar."),
@@ -468,13 +468,14 @@ fun SettingsTab(
                 }
                 Button(
                     onClick = {
-                        if (Overlay.allowed(ctx)) Overlay.show(ctx, DhikrText.compose(ctx))
+                        if (Overlay.allowed(ctx)) { val tx = DhikrText.compose(ctx); Overlay.show(ctx, tx, voice = DhikrText.lastVoice) }
                         else ctx.startActivity(Overlay.permissionIntent(ctx))
                     },
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
                 ) { IconLabel(Icons.Filled.Visibility, t("تجربة ظهور الشريط", "Try the bar now")) }
                 Text(t("يظهر الشريط في أي وقت حسب المدة التي اخترتها. أقل مدة يسمح بها أندرويد 15 دقيقة.", "The bar appears at any time according to your interval. Android's minimum interval is 15 minutes."),
                     color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                CardSoundSettings()
             }
         }
 
@@ -485,6 +486,19 @@ fun SettingsTab(
 
         /* ---- الإشعارات ---- */
         item { SectionTitle(Icons.Filled.NotificationsActive, t("إشعارات المناسبات", "Occasion notifications")) }
+        item {
+            var near by remember { mutableStateOf(prefs.nearOn) }
+            Box2 {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(t("التذكير قبل المناسبات بشهر وبعشرين يوماً", "Remind me one month and 20 days before"), color = Ink)
+                        Text(t("رمضان، العيدان، عشر ذي الحجة، عرفة، عاشوراء، والأشهر الحرم", "Ramadan, the Eids, Dhu al-Hijjah, 'Arafah, 'Ashura and the sacred months"),
+                            color = Muted, fontSize = 12.sp)
+                    }
+                    Switch(checked = near, onCheckedChange = { near = it; prefs.nearOn = it })
+                }
+            }
+        }
         items(Cat.entries.toList()) { c ->
             Box2 {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1005,5 +1019,55 @@ fun ReminderStyleSettings(canOverlay: Boolean) {
                 IconLabel(Icons.Filled.Layers, t("منح الإذن", "Grant permission"))
             }
         }
+    }
+}
+
+
+/* ---------- صوت البطاقات ---------- */
+@Composable
+fun CardSoundSettings() {
+    val ctx = LocalContext.current
+    val pal = LocalPal.current
+    val p = remember { Prefs(ctx) }
+    Column(Modifier.padding(top = 6.dp)) {
+        HorizontalDivider(color = pal.gold.copy(alpha = .2f), modifier = Modifier.padding(vertical = 8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.MusicNote, null, tint = pal.gold, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+            Text(t("صوت ظهور البطاقات", "Card sound"), color = pal.gold, fontWeight = FontWeight.Bold)
+        }
+        var snd by remember { mutableIntStateOf(p.cardSound) }
+        FlowRow {
+            listOf(t("صوت ينطق التذكير", "Spoken reminder") to 4, t("ملف من الهاتف", "File from phone") to 6)
+                .forEach { (l, v) -> Choice(l, snd == v) { snd = v; p.cardSound = v; Overlay.chime(ctx, v, voice = "adhkar_morning") } }
+        }
+        if (snd == 6) {
+            var name by remember { mutableStateOf(p.customSound?.let { android.net.Uri.parse(it).lastPathSegment } ?: "") }
+            val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) {
+                    runCatching { ctx.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    p.customSound = uri.toString(); name = uri.lastPathSegment ?: ""
+                    Overlay.chime(ctx, 6)
+                }
+            }
+            Button(onClick = { pick.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                IconLabel(Icons.Filled.LibraryMusic, t("اختيار ملف صوتي", "Choose an audio file"))
+            }
+            Text(if (name.isNotEmpty()) t("الملف المختار: ", "Selected: ") + name else t("لم يُختر ملف بعد؛ سيُستعمل الصوت الناطق.", "No file yet; the spoken reminder will be used."),
+                color = pal.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(t("اختر مقطعاً قصيراً (ثوانٍ قليلة).", "Pick a short clip (a few seconds)."), color = pal.muted, fontSize = 12.sp)
+        } else {
+            Text(t("ينطق الصوت نوع التذكير: «حان وقت أذكار الصباح»، «هل أدّيت صلاة العصر في وقتها؟»، «غداً صيام يوم عرفة»…",
+                "The voice announces the reminder: “Time for the morning adhkar”, “Have you offered Asr on time?”…"),
+                color = pal.muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 6.dp))
+            FlowRow {
+                listOf(
+                    t("أذكار الصباح", "Morning adhkar") to "adhkar_morning", t("صلاة العصر", "Asr") to "prayer_asr",
+                    t("يوم عرفة", "'Arafah") to "ev_arafa", t("قبل رمضان بشهر", "Month before Ramadan") to "near30_ram"
+                ).forEach { (l, k) -> AssistChip(onClick = { Overlay.chime(ctx, 4, voice = k) }, label = { Text(l) },
+                    leadingIcon = { Icon(Icons.Filled.PlayArrow, null, tint = pal.gold) }, modifier = Modifier.padding(end = 6.dp)) }
+            }
+        }
+        Text(t("يحترم الصوت وضع الهاتف: لا صوت في الوضع الصامت أو الاهتزاز.", "Sound respects your phone's silent and vibrate modes."),
+            color = pal.muted, fontSize = 12.sp)
     }
 }

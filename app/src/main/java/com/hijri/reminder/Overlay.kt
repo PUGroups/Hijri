@@ -30,9 +30,50 @@ object Overlay {
 
     data class Action(val label: String, val primary: Boolean = false, val run: (Context) -> Unit)
 
-    fun show(ctx: Context, text: String, actions: List<Action> = emptyList()) {
+    /** رنّة هادئة و/أو اهتزاز عند ظهور البطاقة، مع احترام الوضع الصامت للهاتف */
+    /** رنّة احتياطية فقط: حين لا يوجد تسجيل للتذكير أو لم يُختر ملف */
+    private val FALLBACK = R.raw.chime_1_bell
+
+    /**
+     * صوت ظهور البطاقة: 4 صوت ينطق التذكير، 6 ملف من الهاتف.
+     * يحترم الوضع الصامت والاهتزاز في الهاتف.
+     */
+    fun chime(ctx: Context, mode: Int = Prefs(ctx).cardSound, voice: String? = null) {
+        val am = ctx.getSystemService(android.media.AudioManager::class.java)
+        if (am.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) return
+        val src: Any = when (mode) {
+            6 -> Prefs(ctx).customSound?.let { android.net.Uri.parse(it) } ?: (voice?.let { Voice.res(ctx, it) } ?: FALLBACK)
+            else -> voice?.let { Voice.res(ctx, it) } ?: FALLBACK
+        }
+        playQueue(ctx, listOf(src))
+    }
+
+    private var player: android.media.MediaPlayer? = null
+
+    /** تشغيل الأصوات واحداً بعد الآخر (رنّة ثم صوت) */
+    private fun playQueue(ctx: Context, queue: List<Any>) {
+        if (queue.isEmpty()) return
+        runCatching { player?.release() }
+        val attrs = android.media.AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        runCatching {
+            val mp = android.media.MediaPlayer()
+            mp.setAudioAttributes(attrs)
+            when (val src = queue[0]) {
+                is Int -> ctx.resources.openRawResourceFd(src).use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+                is android.net.Uri -> mp.setDataSource(ctx, src)
+            }
+            mp.setOnCompletionListener { it.release(); if (player === it) player = null; playQueue(ctx, queue.drop(1)) }
+            mp.setOnErrorListener { p, _, _ -> p.release(); playQueue(ctx, queue.drop(1)); true }
+            mp.prepare(); mp.start(); player = mp
+        }.onFailure { playQueue(ctx, queue.drop(1)) }
+    }
+
+    fun show(ctx: Context, text: String, actions: List<Action> = emptyList(), voice: String? = null) {
         val app = ctx.applicationContext
         if (!allowed(app)) return
+        chime(app, voice = voice)
         Handler(Looper.getMainLooper()).post {
             val wm = app.getSystemService(WindowManager::class.java)
             current?.let { runCatching { wm.removeView(it) } }
@@ -114,10 +155,14 @@ object Overlay {
 }
 
 object DhikrText {
+    /** صوت آخر نص: «حان وقت الذِّكر» للأذكار */
+    var lastVoice: String? = null
+
     fun compose(ctx: Context): String {
         val p = Prefs(ctx)
         Lang.load(p)
         val useDays = when (p.overlayMode) { 0 -> false; 1 -> true; else -> (0..1).random() == 1 }
+        lastVoice = if (useDays) null else "dhikr_time"
         return if (useDays) dayText(p) else Content.randomDhikr()
     }
 
@@ -140,7 +185,8 @@ object DhikrText {
 
 class DhikrWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
-        Overlay.show(applicationContext, DhikrText.compose(applicationContext))
+        val text = DhikrText.compose(applicationContext)
+        Overlay.show(applicationContext, text, voice = DhikrText.lastVoice)
         return Result.success()
     }
 

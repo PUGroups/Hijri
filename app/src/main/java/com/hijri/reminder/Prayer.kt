@@ -272,7 +272,8 @@ object PrayerScheduler {
                     Overlay.Action(t("ذكّرني بعد 10 دقائق", "Remind me in 10 min")) { c ->
                         NotificationManagerCompat.from(c).cancel(5000 + i); snooze(c, i, date)
                     }
-                )
+                ),
+                voice = Voice.prayer(i)
             )
     }
 }
