@@ -294,8 +294,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawKaaba(c: Offset
     drawRect(gold, Offset(l, by), Size(m - l, bh))
     drawPath(poly(m, by, rr, by - dy, rr, by - dy + bh, m, by + bh), gold.copy(alpha = .8f))
     // الباب
-    drawRect(gold, Offset(m - .26f * s, c.y + .02f * s), Size(.16f * s, .36f * s))
-    drawRect(Color(0xFF8A6A12), Offset(m - .24f * s, c.y + .05f * s), Size(.12f * s, .3f * s), style = Stroke(s * .02f))
+    drawRect(gold, Offset(l + .10f * s, c.y + .02f * s), Size(.16f * s, .36f * s))
+    drawRect(Color(0xFF8A6A12), Offset(l + .12f * s, c.y + .05f * s), Size(.12f * s, .3f * s), style = Stroke(s * .02f))
     // حواف رفيعة
     drawPath(poly(l, top, m, top, m, bot, l, bot), Color.White.copy(alpha = .12f), style = Stroke(s * .015f))
 }
