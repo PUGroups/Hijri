@@ -232,16 +232,14 @@ fun QiblaTab() {
                                 val pos = Offset(c.x + r * 0.72f * sin(a).toFloat() - tl.size.width / 2, c.y - r * 0.72f * cos(a).toFloat() - tl.size.height / 2)
                                 drawText(tl, topLeft = pos)
                             }
-                            // الكعبة على حافة القرص في اتجاه القبلة
                             val qa = Math.toRadians(qibla.toDouble())
-                            val kc = Offset(c.x + r * 0.55f * sin(qa).toFloat(), c.y - r * 0.55f * cos(qa).toFloat())
-                            val ks = r * 0.16f
-                            drawRect(Color(0xFF111111), Offset(kc.x - ks / 2, kc.y - ks / 2), Size(ks, ks))
-                            drawRect(pal.gold, Offset(kc.x - ks / 2, kc.y - ks * 0.22f), Size(ks, ks * 0.12f))
                             // سهم القبلة
                             val tip = Offset(c.x + r * 0.40f * sin(qa).toFloat(), c.y - r * 0.40f * cos(qa).toFloat())
                             drawLine(pal.gold, c, tip, strokeWidth = 8f)
                         }
+                        // الكعبة: تُرسم قائمة دائماً (لا تدور مع القرص) في اتجاه القبلة
+                        val ka = Math.toRadians((qibla + dialRot).toDouble())
+                        drawKaaba(Offset(c.x + r * 0.58f * sin(ka).toFloat(), c.y - r * 0.58f * cos(ka).toFloat()), r * 0.24f, pal.gold)
                         // مؤشر أعلى الهاتف
                         val path = Path().apply { moveTo(c.x, c.y - r - 2f); lineTo(c.x - 14f, c.y - r + 26f); lineTo(c.x + 14f, c.y - r + 26f); close() }
                         drawPath(path, if (aligned) pal.gold else pal.ink)
@@ -275,4 +273,29 @@ fun QiblaTab() {
                 color = pal.muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 8.dp))
         }
     }
+}
+
+
+/** رسم الكعبة المشرّفة بمنظور ثلاثي الأبعاد: الوجه والجانب والسقف، مع حزام الكسوة الذهبي والباب */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawKaaba(c: Offset, s: Float, gold: Color) {
+    fun poly(vararg p: Offset) = Path().apply { moveTo(p[0].x, p[0].y); p.drop(1).forEach { lineTo(it.x, it.y) }; close() }
+    val l = c.x - .5f * s; val m = c.x + .18f * s; val rr = c.x + .5f * s
+    val top = c.y - .32f * s; val bot = c.y + .5f * s; val dy = .18f * s
+    // ظل خفيف
+    drawOval(Color.Black.copy(alpha = .25f), Offset(l, bot - .06f * s), Size(s * 1.05f, .16f * s))
+    // السقف
+    drawPath(poly(Offset(l, top), Offset(m, top), Offset(rr, top - dy), Offset(l + (rr - m), top - dy)), Color(0xFF3A3A3A))
+    // الوجه الأمامي
+    drawRect(Color(0xFF141414), Offset(l, top), Size(m - l, bot - top))
+    // الجانب
+    drawPath(poly(Offset(m, top), Offset(rr, top - dy), Offset(rr, bot - dy), Offset(m, bot)), Color(0xFF262626))
+    // حزام الكسوة الذهبي
+    val by = top + .2f * s; val bh = .09f * s
+    drawRect(gold, Offset(l, by), Size(m - l, bh))
+    drawPath(poly(Offset(m, by), Offset(rr, by - dy), Offset(rr, by - dy + bh), Offset(m, by + bh)), gold.copy(alpha = .8f))
+    // الباب
+    drawRect(gold, Offset(m - .26f * s, c.y + .02f * s), Size(.16f * s, .36f * s))
+    drawRect(Color(0xFF8A6A12), Offset(m - .24f * s, c.y + .05f * s), Size(.12f * s, .3f * s), style = Stroke(s * .02f))
+    // حواف رفيعة
+    drawPath(poly(Offset(l, top), Offset(m, top), Offset(m, bot), Offset(l, bot)), Color.White.copy(alpha = .12f), style = Stroke(s * .015f))
 }

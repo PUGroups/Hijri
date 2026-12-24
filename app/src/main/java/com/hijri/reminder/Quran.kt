@@ -71,7 +71,16 @@ object QuranData {
     /** نص آية واحدة كما في المصحف */
     fun aya(ctx: Context, sura: Int, aya: Int, riwaya: String = "hafs") = ayat(ctx, riwaya).firstOrNull { it.sura == sura && it.aya == aya }
 
-    fun font(riwaya: String) = FontFamily(Font(if (riwaya == "warsh") R.font.kfgqpc_warsh else R.font.kfgqpc_hafs))
+    /** تحميل خط المجمع بأمان: إن تعذّر على الجهاز يُستعمل الخط الافتراضي بدل توقف التطبيق */
+    @Volatile var appCtx: Context? = null
+    private val fonts = HashMap<String, FontFamily>()
+    fun font(riwaya: String): FontFamily = synchronized(fonts) {
+        fonts.getOrPut(riwaya) {
+            val ctx = appCtx
+            val tf = ctx?.let { runCatching { androidx.core.content.res.ResourcesCompat.getFont(it, if (riwaya == "warsh") R.font.kfgqpc_warsh else R.font.kfgqpc_hafs) }.getOrNull() }
+            if (tf != null) FontFamily(androidx.compose.ui.text.font.Typeface(tf)) else FontFamily.Default
+        }
+    }
 }
 
 /* ---------- خطة الختمة ---------- */
@@ -225,7 +234,12 @@ fun QuranReader(riwaya: String, startPage: Int, onReached: (Int) -> Unit, onClos
                     IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("إغلاق", "Close"), tint = pal.ink) }
                     Text(first?.let { a -> (suras.getOrNull(a.sura - 1)?.name ?: "") + "  ·  " + t("الجزء ${a.juz}", "Juz ${a.juz}") } ?: "",
                         color = pal.gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                    Text("$pg", color = pal.muted, modifier = Modifier.padding(end = 12.dp))
+                    Text("$pg", color = pal.muted)
+                    IconButton(onClick = {
+                        Review.report(ctx, RItem("quran-page-$riwaya-$pg", RType.QURAN, t("صفحة $pg", "Page $pg"),
+                            ayat?.filter { it.page == pg }?.joinToString("\n") { it.text } ?: "", t("مصحف المجمع، رواية ", "KFGQPC Mushaf, ") + riwaya),
+                            t("خطأ في صفحة المصحف", "Mushaf page error"), t("(اكتب موضع الخطأ)", "(describe the error)"))
+                    }) { Icon(Icons.Filled.Flag, t("إبلاغ عن خطأ", "Report an error"), tint = pal.muted) }
                 }
                 // الصفحات من اليمين إلى اليسار كالمصحف
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {

@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
         KhatmahReminder.scheduleNext(this)
         if (intent?.getBooleanExtra(NavReq.OPEN_QURAN, false) == true) NavReq.quran.value = true
         FontScaleBus.scale.floatValue = Prefs(this).fontScale
+        QuranData.appCtx = applicationContext
         intent?.getIntExtra(AdhkarReminder.OPEN_ADHKAR, 0)?.let { if (it > 0) NavReq.adhkar.intValue = it }
         val prefs = Prefs(this)
         Thread { HijriEngine.warmUp(prefs.adj, prefs.enabled()); Widgets.updateAll(this) }.start()

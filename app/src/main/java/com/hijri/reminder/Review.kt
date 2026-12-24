@@ -6,7 +6,8 @@ import android.os.Build
 
 enum class RType(val ar: String, val en: String) {
     AYAH("آيات", "Verses"), HADITH("أحاديث", "Hadith"), DHIKR("أذكار وأدعية", "Adhkar & duas"),
-    MORNING("أذكار الصباح والمساء", "Morning & evening adhkar");
+    MORNING("أذكار الصباح والمساء", "Morning & evening adhkar"),
+    QURAN("القرآن الكريم", "The Qur'an");
     val title get() = t(ar, en)
 }
 
@@ -36,6 +37,21 @@ object Review {
             }
             val count = if (d.count > 1) t("  [العدد: ${d.count}]", "  [count: ${d.count}]") else ""
             out += RItem("morning-$i", RType.MORNING, title, text, t(d.srcAr, d.srcEn) + count)
+        }
+        // القرآن: آيات اليوم وأول آية من كل سورة (النص من مصحف المجمع كما هو)
+        runCatching {
+            val ctx = QuranData.appCtx
+            if (ctx != null) {
+                val suras = QuranData.suras(ctx)
+                Texts.DAILY_AYAT.forEach { (s, a) ->
+                    QuranData.aya(ctx, s, a)?.let { ay -> out += RItem("quran-daily-$s-$a", RType.QURAN, t("آية اليوم", "Verse of the day"), ay.text,
+                        t("${suras[s - 1].ar}: $a — مصحف مجمع الملك فهد (حفص)، ص ${ay.page}", "Qur'an $s:$a — KFGQPC Mushaf (Hafs), p. ${ay.page}")) }
+                }
+                suras.forEach { su ->
+                    QuranData.aya(ctx, su.no, 1)?.let { ay -> out += RItem("quran-sura-${su.no}", RType.QURAN, t("سورة ", "Surah ") + su.name, ay.text,
+                        t("الآية الأولى — مصحف مجمع الملك فهد (حفص)، ص ${ay.page}", "First verse — KFGQPC Mushaf (Hafs), p. ${ay.page}")) }
+                }
+            }
         }
         listOf(
             "jumua-kahf" to Texts.KAHF, "jumua-salawat" to Texts.SALAWAT, "jumua-hour" to Texts.LAST_HOUR, "ramadan-iftar" to Texts.IFTAR_DUA
