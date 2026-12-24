@@ -278,24 +278,24 @@ fun QiblaTab() {
 
 /** رسم الكعبة المشرّفة بمنظور ثلاثي الأبعاد: الوجه والجانب والسقف، مع حزام الكسوة الذهبي والباب */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawKaaba(c: Offset, s: Float, gold: Color) {
-    fun poly(vararg p: Offset) = Path().apply { moveTo(p[0].x, p[0].y); p.drop(1).forEach { lineTo(it.x, it.y) }; close() }
+    fun poly(vararg xy: Float) = Path().apply { moveTo(xy[0], xy[1]); var i = 2; while (i < xy.size) { lineTo(xy[i], xy[i + 1]); i += 2 }; close() }
     val l = c.x - .5f * s; val m = c.x + .18f * s; val rr = c.x + .5f * s
     val top = c.y - .32f * s; val bot = c.y + .5f * s; val dy = .18f * s
     // ظل خفيف
     drawOval(Color.Black.copy(alpha = .25f), Offset(l, bot - .06f * s), Size(s * 1.05f, .16f * s))
     // السقف
-    drawPath(poly(Offset(l, top), Offset(m, top), Offset(rr, top - dy), Offset(l + (rr - m), top - dy)), Color(0xFF3A3A3A))
+    drawPath(poly(l, top, m, top, rr, top - dy, l + (rr - m), top - dy), Color(0xFF3A3A3A))
     // الوجه الأمامي
     drawRect(Color(0xFF141414), Offset(l, top), Size(m - l, bot - top))
     // الجانب
-    drawPath(poly(Offset(m, top), Offset(rr, top - dy), Offset(rr, bot - dy), Offset(m, bot)), Color(0xFF262626))
+    drawPath(poly(m, top, rr, top - dy, rr, bot - dy, m, bot), Color(0xFF262626))
     // حزام الكسوة الذهبي
     val by = top + .2f * s; val bh = .09f * s
     drawRect(gold, Offset(l, by), Size(m - l, bh))
-    drawPath(poly(Offset(m, by), Offset(rr, by - dy), Offset(rr, by - dy + bh), Offset(m, by + bh)), gold.copy(alpha = .8f))
+    drawPath(poly(m, by, rr, by - dy, rr, by - dy + bh, m, by + bh), gold.copy(alpha = .8f))
     // الباب
     drawRect(gold, Offset(m - .26f * s, c.y + .02f * s), Size(.16f * s, .36f * s))
     drawRect(Color(0xFF8A6A12), Offset(m - .24f * s, c.y + .05f * s), Size(.12f * s, .3f * s), style = Stroke(s * .02f))
     // حواف رفيعة
-    drawPath(poly(Offset(l, top), Offset(m, top), Offset(m, bot), Offset(l, bot)), Color.White.copy(alpha = .12f), style = Stroke(s * .015f))
+    drawPath(poly(l, top, m, top, m, bot, l, bot), Color.White.copy(alpha = .12f), style = Stroke(s * .015f))
 }
