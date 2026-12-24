@@ -305,7 +305,6 @@ class BootReceiver : BroadcastReceiver() {
         PrayerScheduler.scheduleNext(c)
         AdhkarReminder.scheduleNext(c)
         SeasonReminder.scheduleNext(c)
-        KhatmahReminder.scheduleNext(c)
         ReminderWorker.schedule(c)
         DhikrWorker.schedule(c)
     }

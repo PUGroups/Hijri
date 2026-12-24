@@ -229,7 +229,7 @@ fun DailyCards() {
 
 /* ---------- بطاقة الجمعة ---------- */
 @Composable
-fun FridayCard(onOpenKahf: () -> Unit) {
+fun FridayCard() {
     val ctx = LocalContext.current
     val pal = LocalPal.current
     if (LocalDate.now().dayOfWeek != DayOfWeek.FRIDAY) return
@@ -241,7 +241,6 @@ fun FridayCard(onOpenKahf: () -> Unit) {
             Text(t("جمعة مباركة", "Blessed Friday"), color = pal.gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         }
         Text(t(Texts.KAHF.first, Texts.KAHF.second), color = pal.hadith, fontSize = 13.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 6.dp))
-        Button(onClick = onOpenKahf, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { IconLabel(Icons.Filled.AutoStories, t("اقرأ سورة الكهف", "Read Surat al-Kahf")) }
         Text(t(Texts.SALAWAT.first, Texts.SALAWAT.second), color = pal.hadith, fontSize = 13.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 10.dp))
         OutlinedButton(onClick = { salawat++ }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
             Text(t("اللهم صلِّ وسلّم على نبينا محمد", "O Allah, send prayers and peace upon our Prophet Muhammad") + "  ($salawat)", color = pal.gold)
@@ -368,8 +367,8 @@ fun SeasonSettings() {
     val ctx = LocalContext.current
     val pal = LocalPal.current
     val p = remember { Prefs(ctx) }
-    fun reschedule() { SeasonReminder.scheduleNext(ctx); KhatmahReminder.scheduleNext(ctx) }
-    SectionTitle(Icons.Filled.EventRepeat, t("تذكيرات القرآن والجمعة ورمضان", "Quran, Friday & Ramadan reminders"))
+    fun reschedule() { SeasonReminder.scheduleNext(ctx) }
+    SectionTitle(Icons.Filled.EventRepeat, t("تذكيرات الجمعة ورمضان", "Friday & Ramadan reminders"))
     Box2 {
         @Composable fun sw(label: String, get: Boolean, set: (Boolean) -> Unit) {
             var v by remember { mutableStateOf(get) }
@@ -377,10 +376,6 @@ fun SeasonSettings() {
                 Text(label, color = pal.ink, modifier = Modifier.weight(1f)); Switch(checked = v, onCheckedChange = { v = it; set(it); reschedule() })
             }
         }
-        sw(t("تذكير وِرد القرآن اليومي", "Daily Quran portion reminder"), p.wirdOn) { p.wirdOn = it }
-        var wh by remember { mutableIntStateOf(p.wirdHour) }
-        Text(t("وقت تذكير الوِرد: $wh:00", "Portion reminder time: $wh:00"), color = pal.muted, fontSize = 13.sp)
-        Slider(value = wh.toFloat(), onValueChange = { wh = it.toInt() }, onValueChangeFinished = { p.wirdHour = wh; reschedule() }, valueRange = 4f..23f, steps = 18)
         sw(t("يوم الجمعة: الكهف وساعة الإجابة", "Friday: al-Kahf and the hour of response"), p.fridayOn) { p.fridayOn = it }
         sw(t("تذكير الصدقة يوم الجمعة", "Friday charity reminder"), p.sadaqahOn) { p.sadaqahOn = it }
         sw(t("رمضان: السحور والإفطار وليالي الوتر", "Ramadan: suhoor, iftar, odd nights"), p.ramadanOn) { p.ramadanOn = it }
@@ -392,10 +387,6 @@ fun SeasonSettings() {
         Text(t("خط التطبيق:", "App text:"), color = pal.muted)
         FlowRow { listOf(.9f to t("صغير", "Small"), 1f to t("عادي", "Normal"), 1.15f to t("كبير", "Large"), 1.3f to t("كبير جداً", "Extra large"))
             .forEach { (v, l) -> Choice(l, fs == v) { fs = v; p.fontScale = v; FontScaleBus.scale.floatValue = v } } }
-        var qs by remember { mutableFloatStateOf(p.quranScale) }
-        Text(t("خط المصحف:", "Mushaf text:"), color = pal.muted, modifier = Modifier.padding(top = 6.dp))
-        FlowRow { listOf(.85f to t("صغير", "Small"), 1f to t("عادي", "Normal"), 1.2f to t("كبير", "Large"), 1.4f to t("كبير جداً", "Extra large"))
-            .forEach { (v, l) -> Choice(l, qs == v) { qs = v; p.quranScale = v } } }
     }
 }
 

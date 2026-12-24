@@ -78,15 +78,12 @@ val Card: Color @Composable get() = LocalPal.current.card
 /** طلب فتح قسم معيّن من إشعار (1 الصباح، 2 المساء) */
 object NavReq {
     val adhkar = mutableIntStateOf(0)
-    val quran = mutableStateOf(false)
-    const val OPEN_QURAN = "open_quran"
 }
 
 class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         intent.getIntExtra(AdhkarReminder.OPEN_ADHKAR, 0).let { if (it > 0) NavReq.adhkar.intValue = it }
-        if (intent.getBooleanExtra(NavReq.OPEN_QURAN, false)) NavReq.quran.value = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,8 +95,6 @@ class MainActivity : ComponentActivity() {
         PrayerScheduler.scheduleNext(this)
         AdhkarReminder.scheduleNext(this)
         SeasonReminder.scheduleNext(this)
-        KhatmahReminder.scheduleNext(this)
-        if (intent?.getBooleanExtra(NavReq.OPEN_QURAN, false) == true) NavReq.quran.value = true
         FontScaleBus.scale.floatValue = Prefs(this).fontScale
         QuranData.appCtx = applicationContext
         intent?.getIntExtra(AdhkarReminder.OPEN_ADHKAR, 0)?.let { if (it > 0) NavReq.adhkar.intValue = it }
@@ -182,9 +177,7 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
     var tab by remember { mutableIntStateOf(0) }
     var showRewards by remember { mutableStateOf(false) }
     val req = NavReq.adhkar.intValue
-    LaunchedEffect(req) { if (req > 0) tab = 3 }
-    val qreq = NavReq.quran.value
-    LaunchedEffect(qreq) { if (qreq) { tab = 2; NavReq.quran.value = false } }
+    LaunchedEffect(req) { if (req > 0) tab = 2 }
     var canOverlay by remember { mutableStateOf(Overlay.allowed(ctx)) }
     // يُطلب إذن الظهور فوق التطبيقات في كل فتح للتطبيق ما دام المستخدم اختار البطاقات ولم يمنحه
     var showIntro by remember { mutableStateOf(!Overlay.allowed(ctx) && prefs.reminderStyle != 0) }
@@ -224,7 +217,6 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
                 listOf(
                     Icons.Filled.Home to t("اليوم", "Today"),
                     Icons.Filled.CalendarMonth to t("التقويم", "Calendar"),
-                    Icons.Filled.MenuBook to t("القرآن", "Quran"),
                     Icons.Filled.AutoAwesome to t("الأذكار", "Adhkar"),
                     Icons.Filled.Settings to t("الإعدادات", "Settings")
                 ).forEachIndexed { i, (ic, label) ->
@@ -256,9 +248,8 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
                         else -> PersonalDatesTab()
                     }
                 }
-                2 -> QuranTab()
-                3 -> AdhkarTab()
-                4 -> Column {
+                2 -> AdhkarTab()
+                3 -> Column {
                     var sub by remember { mutableIntStateOf(0) }
                     Segment(listOf(t("الإعدادات", "Settings"), t("المراجعة والإبلاغ", "Review & report")), sub) { sub = it }
                     if (sub == 0) SettingsTab(prefs, adj, { adj = it; prefs.adj = it; Widgets.updateAll(ctx) }, enabled,
@@ -328,12 +319,6 @@ fun IconLabel(icon: ImageVector, text: String, color: Color = Color.Black) {
 
 @Composable
 fun TodayTab(today: LocalDate, h: HDate, adj: Int, enabled: Set<Cat>, onRewards: () -> Unit = {}, onOpenCalendar: () -> Unit) {
-    var kahf by remember { mutableStateOf(false) }
-    if (kahf) {
-        val c = LocalContext.current; val pr = remember { Prefs(c) }
-        val page = remember { QuranData.suras(c)[17].page(pr.riwaya) }
-        QuranReader(pr.riwaya, page, onReached = { pg -> if (Khatmah.isActive(pr)) Khatmah.reached(c, pg) }) { kahf = false }
-    }
     val g = today.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Lang.locale))
     LazyColumn {
         item {
@@ -354,7 +339,7 @@ fun TodayTab(today: LocalDate, h: HDate, adj: Int, enabled: Set<Cat>, onRewards:
                 }
             }
         }
-        item { FridayCard { kahf = true } }
+        item { FridayCard() }
         item { RamadanCard() }
         item { PrayersCard(today) }
         item { RewardsEntry(onRewards) }

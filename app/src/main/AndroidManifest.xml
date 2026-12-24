@@ -28,7 +28,6 @@
         <receiver android:name=".PrayerAlarmReceiver" android:exported="false" />
         <receiver android:name=".PrayerActionReceiver" android:exported="false" />
         <receiver android:name=".AdhkarReceiver" android:exported="false" />
-        <receiver android:name=".KhatmahReceiver" android:exported="false" />
         <receiver android:name=".SeasonReceiver" android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
