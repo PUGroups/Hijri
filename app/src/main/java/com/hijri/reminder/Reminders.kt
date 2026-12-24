@@ -82,6 +82,10 @@ class Prefs(ctx: Context) {
     var fontScale: Float
         get() = p.getFloat("font_scale", 1f)
         set(v) = p.edit().putFloat("font_scale", v).apply()
+    /** سجدات ورش: 13 كما في إصدار المجمع 3.0، أو 11 (عزائم السجود عند المالكية كما في المصاحف المغاربية) */
+    var warshSajda11: Boolean
+        get() = p.getBoolean("warsh_sajda_11", false)
+        set(v) = p.edit().putBoolean("warsh_sajda_11", v).apply()
     var quranScale: Float
         get() = p.getFloat("quran_scale", 1f)
         set(v) = p.edit().putFloat("quran_scale", v).apply()

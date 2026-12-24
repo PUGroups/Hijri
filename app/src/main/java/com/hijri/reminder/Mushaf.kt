@@ -68,6 +68,11 @@ object MushafData {
         return sp.getOrNull(sura - 1)?.get(if (riwaya == "warsh") 1 else 0) ?: 1
     }
 
+    /** صفحتا سجدتي الانشقاق ٢١ والعلق ٢٠ في مصحف ورش (تحقّق سكربت البناء أن في كلٍّ منهما علامة ۩ واحدة لهذه السورة فقط) */
+    val WARSH_NON_MALIKI_SAJDA_PAGES = setOf(589, 598)
+    fun lineText(l: MLine, page: Int, riwaya: String, sajda11: Boolean) =
+        if (sajda11 && riwaya == "warsh" && page in WARSH_NON_MALIKI_SAJDA_PAGES) l.text.replace("\u06E9", "") else l.text
+
     private val fonts = HashMap<String, FontFamily>()
     fun font(ctx: Context, riwaya: String): FontFamily = synchronized(fonts) {
         fonts.getOrPut(riwaya) {
@@ -95,6 +100,7 @@ fun QuranReader(riwaya: String, startPage: Int, onReached: (Int) -> Unit, onClos
     val font = remember(riwaya) { MushafData.font(ctx.applicationContext, riwaya) }
     val pager = rememberPagerState(initialPage = (startPage - 1).coerceIn(0, MushafData.PAGES - 1)) { MushafData.PAGES }
     LaunchedEffect(pager.currentPage) { p.readerPage = pager.currentPage + 1 }
+    var sajda11 by remember { mutableStateOf(p.warshSajda11) }
     val paper = if (pal.dark) Color(0xFF0E1C17) else Color(0xFFFBF7EC)
     val ink = if (pal.dark) Color(0xFFEDE6D3) else Color(0xFF1B1B1B)
 
@@ -107,6 +113,9 @@ fun QuranReader(riwaya: String, startPage: Int, onReached: (Int) -> Unit, onClos
                     IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("إغلاق", "Close"), tint = pal.ink) }
                     Text(first?.let { a -> (suras.getOrNull(a.sura - 1)?.name ?: "") + "  ·  " + t("الجزء ${a.juz}", "Juz ${a.juz}") } ?: "",
                         color = pal.gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                    if (riwaya == "warsh") TextButton(onClick = { sajda11 = !sajda11; p.warshSajda11 = sajda11 }) {
+                        Text(if (sajda11) t("السجدات ١١", "Sajdas 11") else t("السجدات ١٣", "Sajdas 13"), color = pal.gold, fontSize = 13.sp)
+                    }
                     Text("$pg", color = pal.muted)
                     IconButton(onClick = {
                         val txt = pages?.get(pg - 1)?.filter { it.type != 'S' }?.joinToString("\n") { it.text } ?: ""
@@ -121,7 +130,7 @@ fun QuranReader(riwaya: String, startPage: Int, onReached: (Int) -> Unit, onClos
                         when {
                             failed -> Text(t("تعذّر فتح المصحف", "Could not open the Mushaf"), color = pal.muted, modifier = Modifier.padding(24.dp))
                             lines == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = pal.gold) }
-                            else -> MushafPage(index + 1, lines, suras, font, ink, pal.gold)
+                            else -> MushafPage(index + 1, lines.map { it.copy(text = MushafData.lineText(it, index + 1, riwaya, sajda11)) }, suras, font, ink, pal.gold)
                         }
                     }
                 }

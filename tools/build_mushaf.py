@@ -80,6 +80,10 @@ for key in ['hafs','warsh']:
     for p in range(N):
         if ayah_of[p]: at[ayah_of[p]].append(W[p])
     json.dump({f'{k[0]}:{k[1]}':' '.join(v) for k,v in at.items()},open(f'/tmp/rebuilt_{key}.json','w'),ensure_ascii=False)
+# سجدتا الانشقاق والعلق في ورش: صفحتان معروفتان يستعملهما زر 11/13 في التطبيق
+wr=[l for l in gzip.open(OUT+'warsh.tsv.gz','rt') if '\u06E9' in l]
+pages={int(l.split('\t')[0]):int(l.split('\t')[3]) for l in wr}
+assert len(wr)==13 and pages[589]==84 and pages[598]==96 and sum(1 for l in wr if l.startswith(('589\t','598\t')))==2, pages
 json.dump(report,open('/tmp/mushaf_report.json','w'),ensure_ascii=False)
 for k,v in report.items():
     print(k,{x:v[x] for x in ['words','ayat','pages','lines','bad_pages','div']}); print('  sajda',len(v['sajda']),v['sajda'])
