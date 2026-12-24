@@ -304,6 +304,8 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         PrayerScheduler.scheduleNext(c)
         AdhkarReminder.scheduleNext(c)
+        SeasonReminder.scheduleNext(c)
+        KhatmahReminder.scheduleNext(c)
         ReminderWorker.schedule(c)
         DhikrWorker.schedule(c)
     }

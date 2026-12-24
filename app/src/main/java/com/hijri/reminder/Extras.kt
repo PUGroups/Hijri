@@ -128,6 +128,7 @@ fun StatsTab() {
                     Text(t("اجتهد أكثر في صلاة ${Prayer.name(weakest)} هذا الأسبوع.", "Try to improve your ${Prayer.name(weakest)} prayer this week."),
                         color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
             }
+            FastingCard()
             Text(t("تُحسب الإحصائية مما تسجّله في «صلوات اليوم» أو من زر «نعم، أدّيتها» في التذكير.",
                 "Stats come from what you mark in “Today's prayers” or with the “Yes, I prayed” button."),
                 color = pal.muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))

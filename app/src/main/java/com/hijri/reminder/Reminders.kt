@@ -53,6 +53,63 @@ class Prefs(ctx: Context) {
     var nearOn: Boolean
         get() = p.getBoolean("near_on", true)
         set(v) = p.edit().putBoolean("near_on", v).apply()
+    /* ---- القرآن والختمة ---- */
+    var riwaya: String
+        get() = p.getString("riwaya", "hafs") ?: "hafs"
+        set(v) = p.edit().putString("riwaya", v).apply()
+    var khatmahDays: Int
+        get() = p.getInt("kh_days", 30)
+        set(v) = p.edit().putInt("kh_days", v).apply()
+    var khatmahStart: Long
+        get() = p.getLong("kh_start", 0)
+        set(v) = p.edit().putLong("kh_start", v).apply()
+    var lastPage: Int
+        get() = p.getInt("kh_last", 0)
+        set(v) = p.edit().putInt("kh_last", v).apply()
+    var khatmahCount: Int
+        get() = p.getInt("kh_count", 0)
+        set(v) = p.edit().putInt("kh_count", v).apply()
+    var readerPage: Int
+        get() = p.getInt("reader_page", 1)
+        set(v) = p.edit().putInt("reader_page", v).apply()
+    var wirdOn: Boolean
+        get() = p.getBoolean("wird_on", true)
+        set(v) = p.edit().putBoolean("wird_on", v).apply()
+    var wirdHour: Int
+        get() = p.getInt("wird_hour", 21)
+        set(v) = p.edit().putInt("wird_hour", v).apply()
+    /* ---- الخط ---- */
+    var fontScale: Float
+        get() = p.getFloat("font_scale", 1f)
+        set(v) = p.edit().putFloat("font_scale", v).apply()
+    var quranScale: Float
+        get() = p.getFloat("quran_scale", 1f)
+        set(v) = p.edit().putFloat("quran_scale", v).apply()
+    /* ---- تذكيرات خاصة ---- */
+    var fridayOn: Boolean
+        get() = p.getBoolean("fri_on", true)
+        set(v) = p.edit().putBoolean("fri_on", v).apply()
+    var ramadanOn: Boolean
+        get() = p.getBoolean("ram_on", true)
+        set(v) = p.edit().putBoolean("ram_on", v).apply()
+    var qiyamOn: Boolean
+        get() = p.getBoolean("qiyam_on", false)
+        set(v) = p.edit().putBoolean("qiyam_on", v).apply()
+    var sadaqahOn: Boolean
+        get() = p.getBoolean("sadaqah_on", true)
+        set(v) = p.edit().putBoolean("sadaqah_on", v).apply()
+    /* ---- الصيام ---- */
+    fun fasted(date: String) = p.getBoolean("fast_$date", false)
+    fun setFasted(date: String, v: Boolean) = p.edit().putBoolean("fast_$date", v).apply()
+    var qadaDays: Int
+        get() = p.getInt("qada", 0)
+        set(v) = p.edit().putInt("qada", v.coerceAtLeast(0)).apply()
+    /* ---- مناسبات شخصية: سطر لكل مناسبة «يوم|شهر|العنوان» ---- */
+    var personal: List<Triple<Int, Int, String>>
+        get() = (p.getString("personal", "") ?: "").lines().mapNotNull { l ->
+            val x = l.split('|', limit = 3); if (x.size == 3) Triple(x[0].toIntOrNull() ?: return@mapNotNull null, x[1].toIntOrNull() ?: return@mapNotNull null, x[2]) else null
+        }
+        set(v) = p.edit().putString("personal", v.joinToString("\n") { "${it.first}|${it.second}|${it.third.replace("\n", " ").replace("|", " ")}" }).apply()
     var reminderStyle: Int
         get() = p.getInt("rem_style", 1)
         set(v) = p.edit().putInt("rem_style", v).apply()
@@ -156,6 +213,13 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             if (Remind.notif(ctx)) Notifier.show(ctx, 9999, title, body)
             cards += "$title\n$body"
         }
+        // مناسباتي الخاصة
+        var personalVoice: String? = null
+        prefs.personal.filter { it.first == h.day && it.second == h.month }.forEachIndexed { i, (_, _, title) ->
+            val tt = t("غداً: $title", "Tomorrow: $title")
+            if (Remind.notif(ctx)) Notifier.show(ctx, 8500 + i, tt, HijriEngine.hijri(tomorrow, prefs.adj).toString())
+            cards += tt; personalVoice = "personal"
+        }
         // التذكير قبل المناسبات بشهر وبعشرين يوماً
         val near = if (prefs.nearOn) Voice.nearOn(LocalDate.now(), prefs.adj) else emptyList()
         near.forEachIndexed { i, n ->
@@ -165,6 +229,7 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         // صوت أول تذكير في البطاقة
         val voice = events.firstNotNullOfOrNull { Voice.forEvent(it) }
             ?: Voice.forSacred(h.month).takeIf { h.day == 1 }
+            ?: personalVoice
             ?: near.firstOrNull()?.key
         if (cards.isNotEmpty() && Remind.card(ctx))
             Overlay.show(ctx, cards.joinToString("\n\n"), listOf(Overlay.Action(t("حسناً", "OK"), primary = true) { }), voice)

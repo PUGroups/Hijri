@@ -76,12 +76,17 @@ val Muted: Color @Composable get() = LocalPal.current.muted
 val Card: Color @Composable get() = LocalPal.current.card
 
 /** طلب فتح قسم معيّن من إشعار (1 الصباح، 2 المساء) */
-object NavReq { val adhkar = mutableIntStateOf(0) }
+object NavReq {
+    val adhkar = mutableIntStateOf(0)
+    val quran = mutableStateOf(false)
+    const val OPEN_QURAN = "open_quran"
+}
 
 class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         intent.getIntExtra(AdhkarReminder.OPEN_ADHKAR, 0).let { if (it > 0) NavReq.adhkar.intValue = it }
+        if (intent.getBooleanExtra(NavReq.OPEN_QURAN, false)) NavReq.quran.value = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -92,6 +97,10 @@ class MainActivity : ComponentActivity() {
         Prayer.initDefaults(this)
         PrayerScheduler.scheduleNext(this)
         AdhkarReminder.scheduleNext(this)
+        SeasonReminder.scheduleNext(this)
+        KhatmahReminder.scheduleNext(this)
+        if (intent?.getBooleanExtra(NavReq.OPEN_QURAN, false) == true) NavReq.quran.value = true
+        FontScaleBus.scale.floatValue = Prefs(this).fontScale
         intent?.getIntExtra(AdhkarReminder.OPEN_ADHKAR, 0)?.let { if (it > 0) NavReq.adhkar.intValue = it }
         val prefs = Prefs(this)
         Thread { HijriEngine.warmUp(prefs.adj, prefs.enabled()); Widgets.updateAll(this) }.start()
@@ -104,7 +113,9 @@ class MainActivity : ComponentActivity() {
             val scheme = if (dark) darkColorScheme(primary = pal.gold, surface = pal.card)
             else lightColorScheme(primary = pal.gold, surface = pal.card)
             val dir = if (lang == "en") LayoutDirection.Ltr else LayoutDirection.Rtl
-            CompositionLocalProvider(LocalLayoutDirection provides dir, LocalPal provides pal) {
+            val dens = androidx.compose.ui.platform.LocalDensity.current
+            val scaled = androidx.compose.ui.unit.Density(dens.density, dens.fontScale * FontScaleBus.scale.floatValue)
+            CompositionLocalProvider(LocalLayoutDirection provides dir, LocalPal provides pal, androidx.compose.ui.platform.LocalDensity provides scaled) {
                 MaterialTheme(colorScheme = scheme) {
                     key(lang) {
                         App(prefs, theme, { theme = it; prefs.theme = it }, lang) {
@@ -170,7 +181,9 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
     var tab by remember { mutableIntStateOf(0) }
     var showRewards by remember { mutableStateOf(false) }
     val req = NavReq.adhkar.intValue
-    LaunchedEffect(req) { if (req > 0) tab = 2 }
+    LaunchedEffect(req) { if (req > 0) tab = 3 }
+    val qreq = NavReq.quran.value
+    LaunchedEffect(qreq) { if (qreq) { tab = 2; NavReq.quran.value = false } }
     var canOverlay by remember { mutableStateOf(Overlay.allowed(ctx)) }
     // يُطلب إذن الظهور فوق التطبيقات في كل فتح للتطبيق ما دام المستخدم اختار البطاقات ولم يمنحه
     var showIntro by remember { mutableStateOf(!Overlay.allowed(ctx) && prefs.reminderStyle != 0) }
@@ -210,8 +223,8 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
                 listOf(
                     Icons.Filled.Home to t("اليوم", "Today"),
                     Icons.Filled.CalendarMonth to t("التقويم", "Calendar"),
+                    Icons.Filled.MenuBook to t("القرآن", "Quran"),
                     Icons.Filled.AutoAwesome to t("الأذكار", "Adhkar"),
-                    Icons.Filled.MenuBook to t("الفضائل", "Virtues"),
                     Icons.Filled.Settings to t("الإعدادات", "Settings")
                 ).forEachIndexed { i, (ic, label) ->
                     Tab(
@@ -234,17 +247,23 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
                 }
                 1 -> Column {
                     var sub by remember { mutableIntStateOf(0) }
-                    Segment(listOf(t("الشهر", "Month"), t("المناسبات القادمة", "Upcoming")), sub) { sub = it }
-                    if (sub == 0) CalendarTab(today, adj, enabled) else UpcomingTab(today, adj, enabled)
+                    Segment(listOf(t("الشهر", "Month"), t("القادم", "Upcoming"), t("الفضائل", "Virtues"), t("مناسباتي", "My dates")), sub) { sub = it }
+                    when (sub) {
+                        0 -> CalendarTab(today, adj, enabled)
+                        1 -> UpcomingTab(today, adj, enabled)
+                        2 -> FadailTab()
+                        else -> PersonalDatesTab()
+                    }
                 }
-                2 -> AdhkarTab()
-                3 -> Column {
+                2 -> QuranTab()
+                3 -> AdhkarTab()
+                4 -> Column {
                     var sub by remember { mutableIntStateOf(0) }
-                    Segment(listOf(t("الفضائل", "Virtues"), t("المراجعة والإبلاغ", "Review & report")), sub) { sub = it }
-                    if (sub == 0) FadailTab() else ReviewTab()
+                    Segment(listOf(t("الإعدادات", "Settings"), t("المراجعة والإبلاغ", "Review & report")), sub) { sub = it }
+                    if (sub == 0) SettingsTab(prefs, adj, { adj = it; prefs.adj = it; Widgets.updateAll(ctx) }, enabled,
+                        { c, on -> prefs.set(c, on); enabled = prefs.enabled(); Widgets.updateAll(ctx) }, canOverlay)
+                    else ReviewTab()
                 }
-                4 -> SettingsTab(prefs, adj, { adj = it; prefs.adj = it; Widgets.updateAll(ctx) }, enabled,
-                    { c, on -> prefs.set(c, on); enabled = prefs.enabled(); Widgets.updateAll(ctx) }, canOverlay)
             }
         }
     }
@@ -308,6 +327,12 @@ fun IconLabel(icon: ImageVector, text: String, color: Color = Color.Black) {
 
 @Composable
 fun TodayTab(today: LocalDate, h: HDate, adj: Int, enabled: Set<Cat>, onRewards: () -> Unit = {}, onOpenCalendar: () -> Unit) {
+    var kahf by remember { mutableStateOf(false) }
+    if (kahf) {
+        val c = LocalContext.current; val pr = remember { Prefs(c) }
+        val page = remember { QuranData.suras(c)[17].page(pr.riwaya) }
+        QuranReader(pr.riwaya, page, onReached = { pg -> if (Khatmah.isActive(pr)) Khatmah.reached(c, pg) }) { kahf = false }
+    }
     val g = today.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Lang.locale))
     LazyColumn {
         item {
@@ -328,8 +353,11 @@ fun TodayTab(today: LocalDate, h: HDate, adj: Int, enabled: Set<Cat>, onRewards:
                 }
             }
         }
+        item { FridayCard { kahf = true } }
+        item { RamadanCard() }
         item { PrayersCard(today) }
         item { RewardsEntry(onRewards) }
+        item { DailyCards() }
         item { HaramCard(today, h, adj) }
     }
 }
@@ -481,6 +509,7 @@ fun SettingsTab(
 
         /* ---- الصلاة ---- */
         item { ReminderStyleSettings(canOverlay) }
+        item { SeasonSettings() }
         item { AdhkarSettings() }
         item { PrayerSettings() }
 
@@ -635,6 +664,14 @@ fun CalendarTab(today: LocalDate, adj: Int, enabled: Set<Cat>) {
                 Text("${HijriEngine.hijri(selected, adj)} — ${selected.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Lang.locale))}",
                     color = pal.gold, fontWeight = FontWeight.Bold)
                 if (ev.isEmpty()) Text(t("لا مناسبة في هذا اليوم.", "No occasion on this day."), color = pal.muted, modifier = Modifier.padding(top = 6.dp))
+                if (!selected.isAfter(today)) {
+                    val cx = LocalContext.current; val pf = remember { Prefs(cx) }
+                    var fasted by remember(selected) { mutableStateOf(pf.fasted(selected.toString())) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = fasted, onCheckedChange = { fasted = it; pf.setFasted(selected.toString(), it) })
+                        Text(t("صمتُ هذا اليوم", "I fasted this day"), color = pal.ink)
+                    }
+                }
                 ev.forEach { e ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                         Icon(Icons.Filled.EventAvailable, null, tint = pal.gold, modifier = Modifier.size(18.dp))
@@ -836,6 +873,7 @@ fun GeneralAdhkar() {
                     }
                     .padding(14.dp)
             ) {
+                if (d.title.isNotEmpty()) Text(d.title, color = pal.gold, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
                 Text(d.ar, color = pal.ink, fontSize = 19.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold,
                     style = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
                     modifier = Modifier.fillMaxWidth())

@@ -40,7 +40,7 @@ import kotlin.math.*
 /* ===================== البيانات ===================== */
 enum class Art { SEED, BUD, FLOWER, BOUQUET, GARDEN, SHIELD, CROWN }
 
-data class PStats(val total: Int, val fullDays: Int, val maxStreak: Int, val fajrMax: Int)
+data class PStats(val total: Int, val fullDays: Int, val maxStreak: Int, val fajrMax: Int, val khatmat: Int = 0)
 
 data class Badge(
     val id: String, val ar: String, val en: String, val descAr: String, val descEn: String,
@@ -69,6 +69,9 @@ object Rewards {
         Badge("f30", "بركة الفجر", "Blessing of Fajr", "صلاة الفجر 30 يوماً متتالية", "Fajr 30 days in a row", Art.BOUQUET, SUNC, 30) { it.fajrMax },
         Badge("t500", "الدرع الفضي", "Silver shield", "500 صلاة مسجّلة في وقتها", "500 prayers on time", Art.SHIELD, SILVER, 500) { it.total },
         Badge("t1000", "الدرع الذهبي", "Golden shield", "1000 صلاة مسجّلة في وقتها", "1000 prayers on time", Art.SHIELD, GOLD, 1000) { it.total },
+        Badge("k1", "زهرة الختمة", "Flower of the khatmah", "أتممت أول ختمة للقرآن", "Completed your first khatmah", Art.FLOWER, EMERALD, 1) { it.khatmat },
+        Badge("k3", "باقة الختمات", "Bouquet of khatmahs", "أتممت 3 ختمات للقرآن", "Completed 3 khatmahs", Art.BOUQUET, EMERALD, 3) { it.khatmat },
+        Badge("k10", "تاج القرآن", "Crown of the Quran", "أتممت 10 ختمات للقرآن", "Completed 10 khatmahs", Art.CROWN, GOLD, 10) { it.khatmat },
         Badge("s100", "تاج المئة يوم", "Crown of 100 days", "100 يوم متتالٍ بالصلوات الخمس", "100 days in a row, 5/5", Art.CROWN, EMERALD, 100) { it.maxStreak },
     )
 
@@ -82,7 +85,7 @@ object Rewards {
             if (c == 5) { full++; run++; maxRun = max(maxRun, run) } else if (back != 0) run = 0
             if (p.prayed(d, 0)) { fRun++; fMax = max(fMax, fRun) } else if (back != 0) fRun = 0
         }
-        return PStats(total, full, maxRun, fMax)
+        return PStats(total, full, maxRun, fMax, p.khatmahCount)
     }
 
     fun earnedIds(ctx: Context): Set<String> { val s = stats(ctx); return BADGES.filter { it.earned(s) }.map { it.id }.toSet() }

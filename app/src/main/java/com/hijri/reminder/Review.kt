@@ -37,6 +37,10 @@ object Review {
             val count = if (d.count > 1) t("  [العدد: ${d.count}]", "  [count: ${d.count}]") else ""
             out += RItem("morning-$i", RType.MORNING, title, text, t(d.srcAr, d.srcEn) + count)
         }
+        listOf(
+            "jumua-kahf" to Texts.KAHF, "jumua-salawat" to Texts.SALAWAT, "jumua-hour" to Texts.LAST_HOUR, "ramadan-iftar" to Texts.IFTAR_DUA
+        ).forEach { (id, tx) -> out += RItem(id, RType.HADITH, t("الجمعة ورمضان", "Friday & Ramadan"), if (Lang.en) "${tx.first}\n\n${tx.second}" else tx.first, "") }
+        out += RItem("ramadan-suhoor", RType.HADITH, t("الجمعة ورمضان", "Friday & Ramadan"), "«تَسَحَّرُوا فَإِنَّ فِي السَّحُورِ بَرَكَةً» — متفق عليه: البخاري (1923)، مسلم (1095)", "")
         Content.INFO_AR.forEach { (k, f) ->
             if (k == "haram") return@forEach
             val loc = Content.INFO[k] ?: f

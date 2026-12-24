@@ -1,0 +1,6 @@
+Quran text and fonts: King Fahd Glorious Quran Printing Complex (KFGQPC), Madinah.
+Official developer portal: https://qurancomplex.gov.sa/en/techquran/dev/
+- Hafs: KFGQPC Hafs Uthmanic data v18 (2021-10-25), font hafs.18
+- Warsh: KFGQPC Warsh data v10, font warsh.10
+Retrieved from the mirror https://github.com/thetruetruth/quran-data-kfgqpc (commit 281dbbe).
+The text is reproduced verbatim (only re-packed as tab-separated lines; no letter or mark changed).

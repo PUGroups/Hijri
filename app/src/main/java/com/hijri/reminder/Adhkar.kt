@@ -1,10 +1,13 @@
 package com.hijri.reminder
 
 /** ذكر/دعاء مع مصدره ودرجته. count = العدد المسنون إن وُجد (0 = بلا عدد) */
-data class Dhikr(val ar: String, val en: String, val srcAr: String, val srcEn: String, val count: Int = 0)
+data class Dhikr(val ar: String, val en: String, val srcAr: String, val srcEn: String, val count: Int = 0, val titleAr: String = "", val titleEn: String = "") {
+    val title get() = t(titleAr, titleEn)
+}
 
 enum class DhikrCat(val ar: String, val en: String) {
-    TASBIH("تسبيحات", "Glorification"), ISTIGHFAR("استغفار", "Seeking forgiveness"), DUA("أدعية", "Supplications");
+    TASBIH("تسبيحات", "Glorification"), ISTIGHFAR("استغفار", "Seeking forgiveness"), DUA("أدعية", "Supplications"),
+    SITUATION("أدعية المواقف", "Duas for occasions");
     val title get() = t(ar, en)
 }
 
@@ -87,6 +90,32 @@ object Adhkar {
                 "Allah is sufficient for me; there is no deity except Him. Upon Him I rely, and He is the Lord of the Great Throne.",
                 "التوبة: 129",
                 "Qur'an 9:129"),
+        ),
+        DhikrCat.SITUATION to listOf(
+            Dhikr("اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ، وَإِنَّا إِلَى رَبِّنَا لَمُنْقَلِبُونَ، اللَّهُمَّ إِنَّا نَسْأَلُكَ فِي سَفَرِنَا هَذَا الْبِرَّ وَالتَّقْوَى، وَمِنَ الْعَمَلِ مَا تَرْضَى...",
+                "Allah is the Greatest (×3). Glory to Him who has subjected this to us, and we could not have done it ourselves, and to our Lord we will return. O Allah, we ask You in this journey of ours for righteousness and piety, and deeds that please You…",
+                "رواه مسلم (1342)", "Sahih Muslim 1342", 0, "دعاء السفر", "Travel"),
+            Dhikr("بِسْمِ اللَّهِ، تَوَكَّلْتُ عَلَى اللَّهِ، لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+                "In the name of Allah, I rely upon Allah; there is no might nor power except with Allah.",
+                "رواه أبو داود (5095) والترمذي (3426)، وصححه الألباني", "Abu Dawud 5095, at-Tirmidhi 3426; Sahih per al-Albani", 0, "الخروج من المنزل", "Leaving home"),
+            Dhikr("اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ", "O Allah, open for me the gates of Your mercy.",
+                "عند دخول المسجد، وعند الخروج: «اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ» — رواه مسلم (713)", "On entering the mosque; on leaving: “O Allah, I ask You of Your bounty.” — Sahih Muslim 713", 0, "دخول المسجد والخروج منه", "Entering / leaving the mosque"),
+            Dhikr("اللَّهُمَّ صَيِّبًا نَافِعًا", "O Allah, (make it) a beneficial rain.", "رواه البخاري (1032)", "Sahih al-Bukhari 1032", 0, "نزول المطر", "When it rains"),
+            Dhikr("لَا إِلَهَ إِلَّا اللَّهُ الْعَظِيمُ الْحَلِيمُ، لَا إِلَهَ إِلَّا اللَّهُ رَبُّ الْعَرْشِ الْعَظِيمِ، لَا إِلَهَ إِلَّا اللَّهُ رَبُّ السَّمَاوَاتِ وَرَبُّ الْأَرْضِ وَرَبُّ الْعَرْشِ الْكَرِيمِ",
+                "None has the right to be worshipped but Allah, the Mighty, the Forbearing; none but Allah, Lord of the Mighty Throne; none but Allah, Lord of the heavens, Lord of the earth, and Lord of the Noble Throne.",
+                "دعاء الكرب — متفق عليه: البخاري (6346)، مسلم (2730)", "Dua in distress — al-Bukhari 6346, Muslim 2730", 0, "الكرب", "Distress"),
+            Dhikr("اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ وَغَلَبَةِ الرِّجَالِ",
+                "O Allah, I seek refuge in You from worry and grief, from incapacity and laziness, from miserliness and cowardice, from the burden of debt and from being overpowered by men.",
+                "رواه البخاري (6369)", "Sahih al-Bukhari 6369", 0, "الهمّ والحزن", "Worry and grief"),
+            Dhikr("بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا", "In Your name, O Allah, I die and I live.", "رواه البخاري (6324)", "Sahih al-Bukhari 6324", 0, "عند النوم", "Before sleep"),
+            Dhikr("الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ", "Praise be to Allah who gave us life after He caused us to die, and to Him is the resurrection.",
+                "رواه البخاري (6324)", "Sahih al-Bukhari 6324", 0, "عند الاستيقاظ", "On waking up"),
+            Dhikr("الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنِي هَذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ",
+                "Praise be to Allah who fed me this and provided it for me without any might or power from me.",
+                "بعد الطعام — رواه أبو داود (4023) والترمذي (3458)، وحسّنه الألباني", "After eating — Abu Dawud 4023, at-Tirmidhi 3458; Hasan per al-Albani", 0, "بعد الطعام", "After eating"),
+            Dhikr("الْحَمْدُ لِلَّهِ الَّذِي كَسَانِي هَذَا الثَّوْبَ وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ",
+                "Praise be to Allah who clothed me with this garment and provided it for me without any might or power from me.",
+                "رواه أبو داود (4023)، وحسّنه الألباني", "Abu Dawud 4023; Hasan per al-Albani", 0, "لبس الثوب", "Wearing clothes"),
         ),
     )
 
