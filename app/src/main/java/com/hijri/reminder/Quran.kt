@@ -63,7 +63,7 @@ object QuranData {
     }
 
     fun suras(ctx: Context): List<Sura> = suras ?: ctx.assets.open("quran/suras.tsv").bufferedReader(Charsets.UTF_8).useLines { ls ->
-        ls.filter { it.isNotBlank() }.map { l -> val p = l.split('\t'); Sura(p[0].toInt(), p[1], p[2], p[3].toInt(), p[4].toInt()) }.toList()
+        ls.filter { it.isNotBlank() }.map { l -> val p = l.split('\t'); Sura(p[0].toInt(), p[1], p[2], MushafData.suraPage(ctx, p[0].toInt(), "hafs"), MushafData.suraPage(ctx, p[0].toInt(), "warsh")) }.toList()
     }.also { suras = it }
 
     fun page(ctx: Context, riwaya: String, page: Int) = ayat(ctx, riwaya).filter { it.page == page }
@@ -203,72 +203,6 @@ fun QuranTab() {
             confirmButton = { Button(onClick = { Khatmah.start(p, p.khatmahDays); last = 0; done = false }) { Text(t("ختمة جديدة", "New khatmah"), color = Color.Black) } },
             dismissButton = { TextButton(onClick = { p.khatmahStart = 0; active = false; done = false }) { Text(t("لاحقاً", "Later"), color = pal.muted) } }
         )
-    }
-}
-
-/** قارئ المصحف صفحةً صفحة */
-@Composable
-fun QuranReader(riwaya: String, startPage: Int, onReached: (Int) -> Unit, onClose: () -> Unit) {
-    val ctx = LocalContext.current
-    val pal = LocalPal.current
-    val p = remember { Prefs(ctx) }
-    var ayat by remember { mutableStateOf<List<Aya>?>(null) }
-    var suras by remember { mutableStateOf<List<Sura>>(emptyList()) }
-    var basmala by remember { mutableStateOf("") }
-    LaunchedEffect(riwaya) { withContext(Dispatchers.IO) {
-        ayat = QuranData.ayat(ctx, riwaya); suras = QuranData.suras(ctx)
-        // البسملة بنصّها من مصحف المجمع (الفاتحة 1 برواية حفص) دون رقم الآية
-        basmala = QuranData.aya(ctx, 1, 1, "hafs")?.text?.substringBeforeLast('\u00A0') ?: ""
-    } }
-    val font = remember(riwaya) { QuranData.font(riwaya) }
-    val hafsFont = remember { QuranData.font("hafs") }
-    val pager = rememberPagerState(initialPage = startPage - 1) { QuranData.PAGES }
-    LaunchedEffect(pager.currentPage) { p.readerPage = pager.currentPage + 1 }
-
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(if (pal.dark) Color(0xFF0E1C17) else Color(0xFFFBF7EC))) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                val pg = pager.currentPage + 1
-                val first = ayat?.firstOrNull { it.page == pg }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, t("إغلاق", "Close"), tint = pal.ink) }
-                    Text(first?.let { a -> (suras.getOrNull(a.sura - 1)?.name ?: "") + "  ·  " + t("الجزء ${a.juz}", "Juz ${a.juz}") } ?: "",
-                        color = pal.gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-                    Text("$pg", color = pal.muted)
-                    IconButton(onClick = {
-                        Review.report(ctx, RItem("quran-page-$riwaya-$pg", RType.QURAN, t("صفحة $pg", "Page $pg"),
-                            ayat?.filter { it.page == pg }?.joinToString("\n") { it.text } ?: "", t("مصحف المجمع، رواية ", "KFGQPC Mushaf, ") + riwaya),
-                            t("خطأ في صفحة المصحف", "Mushaf page error"), t("(اكتب موضع الخطأ)", "(describe the error)"))
-                    }) { Icon(Icons.Filled.Flag, t("إبلاغ عن خطأ", "Report an error"), tint = pal.muted) }
-                }
-                // الصفحات من اليمين إلى اليسار كالمصحف
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    HorizontalPager(state = pager, modifier = Modifier.weight(1f), beyondViewportPageCount = 1) { index ->
-                        val list = ayat?.filter { it.page == index + 1 }.orEmpty()
-                        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-                            items(list.size) { i ->
-                                val a = list[i]
-                                if (a.aya == 1) {
-                                    Text(t("سُورَةُ ", "Surah ") + (suras.getOrNull(a.sura - 1)?.ar ?: ""), color = pal.gold, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp)
-                                            .background(pal.gold.copy(alpha = .12f), RoundedCornerShape(12.dp)).padding(8.dp))
-                                    // البسملة تُعرض بخط المجمع قبل كل سورة عدا الفاتحة (هي آيتها الأولى) والتوبة
-                                    if (a.sura != 9 && !(a.sura == 1 && riwaya == "hafs")) Text(basmala,
-                                        fontFamily = hafsFont, fontSize = (24 * p.quranScale).sp, color = pal.ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                                }
-                                Text(a.text, fontFamily = font, fontSize = (24 * p.quranScale).sp, lineHeight = (46 * p.quranScale).sp, color = pal.ink,
-                                    textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp))
-                            }
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { onReached(pager.currentPage + 1) }, modifier = Modifier.weight(1f)) {
-                        IconLabel(Icons.Filled.Bookmark, t("وصلتُ إلى هنا (ص ${pager.currentPage + 1})", "I reached here (p. ${pager.currentPage + 1})"))
-                    }
-                }
-            }
-        }
     }
 }
 
