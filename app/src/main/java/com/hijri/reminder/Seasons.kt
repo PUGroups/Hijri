@@ -58,8 +58,6 @@ object Texts {
         "“The thirst is gone, the veins are moistened, and the reward is confirmed, if Allah wills.” — Abu Dawud 2357; Hasan per al-Albani"
 
     /** آيات اليوم (سورة، آية) — النص يُؤخذ من مصحف المجمع كما هو */
-    val DAILY_AYAT = listOf(2 to 152, 2 to 186, 2 to 201, 3 to 8, 3 to 139, 3 to 173, 13 to 28, 14 to 7, 16 to 97, 18 to 10, 20 to 114, 21 to 87,
-        25 to 74, 28 to 24, 29 to 69, 33 to 41, 39 to 53, 40 to 60, 49 to 10, 59 to 18, 64 to 16, 65 to 2, 65 to 3, 93 to 5, 94 to 5, 94 to 6, 7 to 23, 3 to 200)
 
     fun dayIndex() = LocalDate.now().toEpochDay().toInt()
 }
@@ -138,7 +136,7 @@ class SeasonReceiver : BroadcastReceiver() {
 
 /* ---------- بطاقة المشاركة كصورة ---------- */
 object ShareCard {
-    fun share(ctx: Context, title: String, body: String, source: String, quran: Boolean = false) {
+    fun share(ctx: Context, title: String, body: String, source: String) {
         runCatching {
             val w = 1080; val h = 1350
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -161,7 +159,7 @@ object ShareCard {
                 val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; this.color = color; typeface = tf }
                 return StaticLayout.Builder.obtain(text, 0, text.length, tp, width).setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, 1.25f).build()
             }
-            val qf = if (quran) ResourcesCompat.getFont(ctx, R.font.kfgqpc_hafs) else Typeface.DEFAULT
+            val qf = Typeface.DEFAULT
             val tl = layout(title, 50f, 0xFFD4AF37.toInt(), Typeface.DEFAULT_BOLD, w - 200)
             var bodySize = if (quran) 64f else 50f
             var bl = layout(body, bodySize, 0xFFF3EFE3.toInt(), qf, w - 200)
@@ -196,26 +194,8 @@ fun ShareButton(onClick: () -> Unit) {
 fun DailyCards() {
     val ctx = LocalContext.current
     val pal = LocalPal.current
-    var aya by remember { mutableStateOf<Aya?>(null) }
-    var suraName by remember { mutableStateOf("") }
-    val ref = Texts.DAILY_AYAT[Math.floorMod(Texts.dayIndex(), Texts.DAILY_AYAT.size)]
-    LaunchedEffect(ref) { withContext(Dispatchers.IO) { aya = QuranData.aya(ctx, ref.first, ref.second); suraName = QuranData.suras(ctx)[ref.first - 1].name } }
     val hadiths = Content.INFO.values.filter { it.hadith.contains("«") || it.hadith.contains("“") }
     val hd = hadiths[Math.floorMod(Texts.dayIndex() * 7, hadiths.size)]
-    val font = remember { QuranData.font("hafs") }
-    Box2 {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.MenuBook, null, tint = pal.gold, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
-            Text(t("آية اليوم", "Verse of the day"), color = pal.gold, fontWeight = FontWeight.Bold)
-        }
-        aya?.let { a ->
-            Text(a.text, fontFamily = font, fontSize = 23.sp, lineHeight = 44.sp, color = pal.ink, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-            val src = t("[$suraName: ${a.aya}]", "[Qur'an ${a.sura}:${a.aya}]")
-            Text(src, color = pal.muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            ShareButton { ShareCard.share(ctx, t("آية اليوم", "Verse of the day"), a.text, src, quran = true) }
-        }
-    }
     Box2 {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.FormatQuote, null, tint = pal.gold, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))

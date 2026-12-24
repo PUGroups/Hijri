@@ -96,7 +96,6 @@ class MainActivity : ComponentActivity() {
         AdhkarReminder.scheduleNext(this)
         SeasonReminder.scheduleNext(this)
         FontScaleBus.scale.floatValue = Prefs(this).fontScale
-        QuranData.appCtx = applicationContext
         intent?.getIntExtra(AdhkarReminder.OPEN_ADHKAR, 0)?.let { if (it > 0) NavReq.adhkar.intValue = it }
         val prefs = Prefs(this)
         Thread { HijriEngine.warmUp(prefs.adj, prefs.enabled()); Widgets.updateAll(this) }.start()
