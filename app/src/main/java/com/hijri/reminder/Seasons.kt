@@ -161,7 +161,7 @@ object ShareCard {
             }
             val qf = Typeface.DEFAULT
             val tl = layout(title, 50f, 0xFFD4AF37.toInt(), Typeface.DEFAULT_BOLD, w - 200)
-            var bodySize = if (quran) 64f else 50f
+            var bodySize = 50f
             var bl = layout(body, bodySize, 0xFFF3EFE3.toInt(), qf, w - 200)
             while (bl.height > h - 560 && bodySize > 28f) { bodySize -= 4f; bl = layout(body, bodySize, 0xFFF3EFE3.toInt(), qf, w - 200) }
             val sl = layout(source, 34f, 0xFFFFF7D6.toInt(), Typeface.DEFAULT, w - 200)
