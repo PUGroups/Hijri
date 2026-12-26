@@ -79,6 +79,16 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk dist/HijriReminder-${VERSION_NAME}.apk
           cp app/build/outputs/bundle/release/app-release.aab dist/HijriReminder-${VERSION_NAME}.aab
 
+      - name: Check 16 KB page size compatibility
+        if: env.BUILD_TYPE == 'release'
+        run: |
+          APK=dist/HijriReminder-${VERSION_NAME}.apk
+          SO=$(unzip -l "$APK" | grep -c '\.so$' || true)
+          echo "Native libraries in APK: $SO"
+          ZA=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)zipalign
+          "$ZA" -c -P 16 -v 4 "$APK" | tail -1
+          if [ "$SO" -gt 0 ]; then "$ZA" -c -P 16 -v 4 "$APK" > /dev/null || { echo "::error::APK is not 16 KB aligned"; exit 1; }; fi
+
       - name: Upload release artifacts
         if: env.BUILD_TYPE == 'release'
         uses: actions/upload-artifact@v4
