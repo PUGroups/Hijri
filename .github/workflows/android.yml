@@ -88,6 +88,16 @@ jobs:
           ZA=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)zipalign
           "$ZA" -c -P 16 -v 4 "$APK" | tail -1
           if [ "$SO" -gt 0 ]; then "$ZA" -c -P 16 -v 4 "$APK" > /dev/null || { echo "::error::APK is not 16 KB aligned"; exit 1; }; fi
+          unzip -l "$APK" | grep '\.so$' || true
+          rm -rf so_check && mkdir so_check && unzip -q "$APK" 'lib/*' -d so_check || true
+          BAD=0
+          for f in $(find so_check -name '*.so'); do
+            case "$f" in *arm64-v8a*|*x86_64*) ;; *) continue;; esac
+            A=$(readelf -lW "$f" | awk '$1=="LOAD"{print $NF}' | sort -u | tr '\n' ' ')
+            echo "$f LOAD align: $A"
+            for x in $A; do [ $((x)) -lt 16384 ] && BAD=1; done
+          done
+          [ $BAD -eq 0 ] && echo "All 64-bit native libraries are 16 KB aligned" || { echo "::error::Native library not 16 KB aligned"; exit 1; }
 
       - name: Upload release artifacts
         if: env.BUILD_TYPE == 'release'
