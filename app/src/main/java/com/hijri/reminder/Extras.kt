@@ -252,16 +252,6 @@ fun QiblaTab() {
                     }
                 }
                 QiblaHint(headingState, qibla, ::diffOf)
-Text(
-                    when {
-                        h == null -> t("لا يوجد حسّاس بوصلة في هاتفك. اتجه ${qibla.roundToInt()}° من الشمال.", "No compass sensor. Face ${qibla.roundToInt()}° from north.")
-                        aligned -> t("أنت الآن باتجاه القبلة", "You are facing the Qibla")
-                        diff!! > 0 -> t("استدر يميناً ${diff.roundToInt()}°", "Turn right ${diff.roundToInt()}°")
-                        else -> t("استدر يساراً ${(-diff!!).roundToInt()}°", "Turn left ${(-diff!!).roundToInt()}°")
-                    },
-                    color = if (aligned) pal.gold else pal.ink, fontWeight = FontWeight.Bold, fontSize = 18.sp,
-                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
-                )
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                     listOf(
                         "${qibla.roundToInt()}°" to t("اتجاه القبلة من الشمال", "Qibla from north"),
