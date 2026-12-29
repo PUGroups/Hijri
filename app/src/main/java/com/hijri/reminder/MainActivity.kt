@@ -340,6 +340,7 @@ fun TodayTab(today: LocalDate, h: HDate, adj: Int, enabled: Set<Cat>, onRewards:
         }
         item { FridayCard() }
         item { RamadanCard() }
+        item { NightCard() }
         item { PrayersCard(today) }
         item { RewardsEntry(onRewards) }
         item { DailyCards() }

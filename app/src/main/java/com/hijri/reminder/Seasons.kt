@@ -62,6 +62,25 @@ object Texts {
     fun dayIndex() = LocalDate.now().toEpochDay().toInt()
 }
 
+/* ---------- أثلاث الليل: الليل من أذان المغرب إلى أذان الفجر التالي، يُقسم ثلاثة أقسام متساوية ---------- */
+object NightThirds {
+    data class Night(val maghrib: LocalDateTime, val t2: LocalDateTime, val t3: LocalDateTime, val midnight: LocalDateTime, val fajr: LocalDateTime)
+
+    /** ليلة تبدأ بمغرب اليوم المعطى */
+    fun of(ctx: Context, date: LocalDate): Night {
+        val m = date.atTime(Prayer.todayTimes(ctx, date)[3])
+        val f = date.plusDays(1).atTime(Prayer.todayTimes(ctx, date.plusDays(1))[0])
+        val len = Duration.between(m, f)
+        return Night(m, m.plus(len.dividedBy(3)), m.plus(len.multipliedBy(2).dividedBy(3)), m.plus(len.dividedBy(2)), f)
+    }
+
+    /** الليلة الحالية أو القادمة: قبل فجر اليوم تُعدّ ليلة الأمس */
+    fun current(ctx: Context, now: LocalDateTime = LocalDateTime.now()): Night {
+        val fajrToday = now.toLocalDate().atTime(Prayer.todayTimes(ctx, now.toLocalDate())[0])
+        return of(ctx, if (now.isBefore(fajrToday)) now.toLocalDate().minusDays(1) else now.toLocalDate())
+    }
+}
+
 /* ---------- تذكيرات الجمعة ورمضان وقيام الليل والصدقة والقضاء ---------- */
 object SeasonReminder {
     data class Slot(val at: LocalDateTime, val kind: String)
@@ -81,10 +100,12 @@ object SeasonReminder {
             if (h.day == 27) out += Slot(date.atTime(20, 30), "zakat_fitr")
         }
         if (h.month == 8 && h.day == 1 && p.qadaDays > 0) out += Slot(date.atTime(20, 0), "qada")
-        if (p.qiyamOn) {
-            val next = Prayer.todayTimes(ctx, date.plusDays(1))[0]
-            val start = date.atTime(tm[3]); val end = date.plusDays(1).atTime(next)
-            out += Slot(start.plus(Duration.between(start, end).multipliedBy(2).dividedBy(3)), "qiyam")
+        if (p.third1On || p.third2On || p.midnightOn || p.qiyamOn) {
+            val n = NightThirds.of(ctx, date)
+            if (p.third1On) out += Slot(n.maghrib.plusMinutes(1), "third1")
+            if (p.third2On) out += Slot(n.t2, "third2")
+            if (p.midnightOn) out += Slot(n.midnight, "midnight")
+            if (p.qiyamOn) out += Slot(n.t3, "qiyam")
         }
         return out
     }
@@ -113,6 +134,11 @@ object SeasonReminder {
             "witr_nights" -> t("الليلة من ليالي الوتر", "Tonight is one of the odd nights") to t("تحرَّ ليلة القدر بالقيام والدعاء.", "Seek Laylat al-Qadr with prayer and dua.")
             "zakat_fitr" -> t("لا تنسَ زكاة الفطر", "Don't forget Zakat al-Fitr") to t("تُخرج قبل صلاة العيد.", "It is given before the Eid prayer.")
             "qada" -> t("لا تنسَ قضاء ما عليك من رمضان", "Make up your missed Ramadan fasts") to t("عليك ${p.qadaDays} يوم قضاء، ورمضان يقترب.", "You have ${p.qadaDays} days to make up; Ramadan is near.")
+            "third1" -> t("دخل الثلث الأول من الليل", "The first third of the night has begun") to
+                NightThirds.of(ctx, LocalDate.now()).let { n -> t("يبدأ الثلث الثاني الساعة ${hm(n.t2)}، والأخير الساعة ${hm(n.t3)}.", "The second third begins at ${hm(n.t2)}, the last at ${hm(n.t3)}.") }
+            "third2" -> t("دخل الثلث الثاني من الليل", "The second third of the night has begun") to
+                NightThirds.current(ctx).let { n -> t("يبدأ الثلث الأخير الساعة ${hm(n.t3)}.", "The last third begins at ${hm(n.t3)}.") }
+            "midnight" -> t("انتصف الليل", "It is the middle of the night") to t("هذا آخر وقت صلاة العشاء المختار.", "This is the end of the preferred time for 'Isha.")
             "qiyam" -> t("حان وقت قيام الليل", "It's time for the night prayer") to t("الثلث الأخير من الليل وقت نزول الرحمة واستجابة الدعاء.", "The last third of the night is a time when dua is answered.")
             else -> "" to ""
         }
@@ -359,6 +385,10 @@ fun SeasonSettings() {
         sw(t("يوم الجمعة: الكهف وساعة الإجابة", "Friday: al-Kahf and the hour of response"), p.fridayOn) { p.fridayOn = it }
         sw(t("تذكير الصدقة يوم الجمعة", "Friday charity reminder"), p.sadaqahOn) { p.sadaqahOn = it }
         sw(t("رمضان: السحور والإفطار وليالي الوتر", "Ramadan: suhoor, iftar, odd nights"), p.ramadanOn) { p.ramadanOn = it }
+        Text(t("أثلاث الليل (من المغرب إلى الفجر)", "Thirds of the night (Maghrib to Fajr)"), color = pal.gold, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+        sw(t("دخول الثلث الأول", "First third begins"), p.third1On) { p.third1On = it }
+        sw(t("دخول الثلث الثاني", "Second third begins"), p.third2On) { p.third2On = it }
+        sw(t("منتصف الليل", "Middle of the night"), p.midnightOn) { p.midnightOn = it }
         sw(t("قيام الليل (الثلث الأخير)", "Night prayer (last third)"), p.qiyamOn) { p.qiyamOn = it }
     }
     SectionTitle(Icons.Filled.FormatSize, t("حجم الخط", "Text size"))
@@ -372,3 +402,47 @@ fun SeasonSettings() {
 
 /** حجم الخط يتغيّر فوراً في كل الشاشات */
 object FontScaleBus { val scale = mutableFloatStateOf(1f) }
+
+
+private fun hm(d: LocalDateTime) = "%02d:%02d".format(d.hour, d.minute)
+
+/** بطاقة أثلاث الليل: بداية كل ثلث ونهايته ومنتصف الليل، مع الإشارة إلى الثلث الحالي */
+@Composable
+fun NightCard() {
+    val ctx = LocalContext.current
+    val pal = LocalPal.current
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); now = LocalDateTime.now() } }
+    val n = remember(now.toLocalDate(), now.hour) { NightThirds.current(ctx, now) }
+    val cur = when {
+        now.isBefore(n.maghrib) || !now.isBefore(n.fajr) -> 0
+        now.isBefore(n.t2) -> 1
+        now.isBefore(n.t3) -> 2
+        else -> 3
+    }
+    Box2 {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.NightsStay, null, tint = pal.gold)
+            Text(if (cur == 0) t("أثلاث الليلة القادمة", "Tonight's thirds") else t("أثلاث الليل", "Thirds of the night"),
+                color = pal.gold, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+        }
+        listOf(
+            Triple(t("الثلث الأول", "First third"), n.maghrib, n.t2),
+            Triple(t("الثلث الثاني", "Second third"), n.t2, n.t3),
+            Triple(t("الثلث الأخير", "Last third"), n.t3, n.fajr),
+        ).forEachIndexed { i, (label, a, b) ->
+            val on = cur == i + 1
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp)
+                .background(if (on) pal.gold.copy(alpha = .18f) else Color.Transparent, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label + if (on) t(" (الآن)", " (now)") else "", color = if (on) pal.gold else pal.ink,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                Text("${hm(a)} - ${hm(b)}", color = pal.ink)
+            }
+        }
+        Text(t("منتصف الليل: ${hm(n.midnight)}", "Middle of the night: ${hm(n.midnight)}"), color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+        if (cur == 3) Text(t("«يَنْزِلُ رَبُّنَا تَبَارَكَ وَتَعَالَى كُلَّ لَيْلَةٍ إِلَى السَّمَاءِ الدُّنْيَا حِينَ يَبْقَى ثُلُثُ اللَّيْلِ الآخِرُ» — متفق عليه (البخاري 1145، مسلم 758)",
+            "“Our Lord descends every night to the lowest heaven when the last third of the night remains.” — Bukhari 1145, Muslim 758"),
+            color = pal.hadith, fontSize = 13.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}

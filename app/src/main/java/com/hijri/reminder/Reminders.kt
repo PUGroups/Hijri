@@ -96,6 +96,15 @@ class Prefs(ctx: Context) {
     var ramadanOn: Boolean
         get() = p.getBoolean("ram_on", true)
         set(v) = p.edit().putBoolean("ram_on", v).apply()
+    var third1On: Boolean
+        get() = p.getBoolean("third1_on", false)
+        set(v) = p.edit().putBoolean("third1_on", v).apply()
+    var third2On: Boolean
+        get() = p.getBoolean("third2_on", false)
+        set(v) = p.edit().putBoolean("third2_on", v).apply()
+    var midnightOn: Boolean
+        get() = p.getBoolean("midnight_on", false)
+        set(v) = p.edit().putBoolean("midnight_on", v).apply()
     var qiyamOn: Boolean
         get() = p.getBoolean("qiyam_on", false)
         set(v) = p.edit().putBoolean("qiyam_on", v).apply()
