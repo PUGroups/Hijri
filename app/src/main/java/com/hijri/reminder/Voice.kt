@@ -10,10 +10,12 @@ import java.time.LocalDate
  *
  * المفاتيح:
  *  الصلاة:       prayer_fajr, prayer_dhuhr, prayer_asr, prayer_maghrib, prayer_isha
- *  الأذكار:      adhkar_morning, adhkar_evening, dhikr_time, dua_time, benefit_today (فائدة اليوم)
+ *  الأذكار:      adhkar_morning, adhkar_evening, dhikr_time, benefit_today (فائدة اليوم)
  *  غداً:          ev_muh, ev_tas, ev_ash, ev_shaban, ev_ram, ev_last, ev_fitr, ev_six,
  *                 ev_dhul, ev_arafa, ev_adha, ev_white, ev_mon, ev_thu
  *  الأشهر الحرم: haram_1, haram_7, haram_11, haram_12
+ *  الجمعة ورمضان والليل: kahf, jumua_hour, sadaqah, suhoor, iftar, witr_nights, zakat_fitr, qada, third1, third2, midnight, qiyam
+ *  مناسباتي: personal
  *  قبل بشهر/20:  near30_<x>, near20_<x>  حيث x: ram, fitr, dhul, arafa, adha, ash, muh, rajab, qaada, hijja
  */
 object Voice {

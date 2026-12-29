@@ -40,7 +40,7 @@ import kotlin.math.*
 /* ===================== البيانات ===================== */
 enum class Art { SEED, BUD, FLOWER, BOUQUET, GARDEN, SHIELD, CROWN }
 
-data class PStats(val total: Int, val fullDays: Int, val maxStreak: Int, val fajrMax: Int, val khatmat: Int = 0)
+data class PStats(val total: Int, val fullDays: Int, val maxStreak: Int, val fajrMax: Int)
 
 data class Badge(
     val id: String, val ar: String, val en: String, val descAr: String, val descEn: String,
@@ -256,8 +256,7 @@ fun RewardsTab() {
                     Text(t("أوسمتك", "Your badges"), color = pal.gold, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
                     Text("$earned/${Rewards.BADGES.size}", color = pal.gold, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
-                Text(t("«أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ» — متفق عليه",
-                    "“The most beloved deeds to Allah are the most consistent, even if small.” — Agreed upon"),
+                Text(t(Texts.CONSISTENT.first, Texts.CONSISTENT.second),
                     color = pal.hadith, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 6.dp))
                 if (next != null) {
                     Spacer(Modifier.height(10.dp))

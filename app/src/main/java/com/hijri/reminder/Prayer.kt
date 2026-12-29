@@ -249,11 +249,8 @@ object PrayerScheduler {
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFFD4AF37.toInt())
             .setContentTitle((if (test) t("[تجربة] ", "[Test] ") else "") + t("هل أدّيت صلاة ${Prayer.name(i)} في وقتها؟", "Have you offered ${Prayer.name(i)} prayer at its time?"))
-            .setContentText(t("سُئل النبي ﷺ: أيّ العمل أحب إلى الله؟ قال: «الصَّلَاةُ عَلَى وَقْتِهَا» — متفق عليه",
-                "The Prophet ﷺ was asked which deed is dearest to Allah. He said: “Prayer at its time.” — Agreed upon"))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(t(
-                "سُئل النبي ﷺ: أيّ العمل أحب إلى الله؟ قال: «الصَّلَاةُ عَلَى وَقْتِهَا».\n— متفق عليه: البخاري (527)، مسلم (85)",
-                "The Prophet ﷺ was asked: “Which deed is the dearest to Allah?” He replied: “To offer the prayers at their fixed times.”\n— Agreed upon: al-Bukhari 527, Muslim 85")))
+            .setContentText(t(Texts.PRAYER_ON_TIME.first, Texts.PRAYER_ON_TIME.second))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(t(Texts.PRAYER_ON_TIME.first, Texts.PRAYER_ON_TIME.second)))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .addAction(0, t("نعم، صليت", "Yes, I prayed"), action(PrayerActionReceiver.YES, 300 + i))

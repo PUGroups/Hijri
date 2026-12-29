@@ -574,6 +574,9 @@ fun CalendarTab(today: LocalDate, adj: Int, enabled: Set<Cat>) {
     val days = remember(start, adj) {
         generateSequence(start) { it.plusDays(1) }.takeWhile { HijriEngine.hijri(it, adj).month == h0.month }.toList()
     }
+    val dayInfo = remember(start, adj, enabled) {
+        days.associateWith { d -> HijriEngine.hijri(d, adj).day to HijriEngine.eventsOn(d, adj).any { it.cat in enabled && it.cat != Cat.MONTHU } }
+    }
     val lead = start.dayOfWeek.value % 7 // الأحد = 0
     val names = if (Lang.en) listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
     else listOf("أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت")
@@ -622,19 +625,19 @@ fun CalendarTab(today: LocalDate, adj: Int, enabled: Set<Cat>) {
                             val d = week.getOrNull(i)
                             Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp)) {
                                 if (d != null) {
-                                    val ev = HijriEngine.eventsOn(d, adj).filter { it.cat in enabled && it.cat != Cat.MONTHU }
+                                    val (hd, hasEv) = dayInfo[d] ?: (0 to false)
                                     val isToday = d == today; val isSel = d == selected
                                     Column(
                                         Modifier.fillMaxSize()
                                             .background(
-                                                when { isSel -> pal.gold; ev.isNotEmpty() -> pal.gold.copy(alpha = .22f); else -> pal.card },
+                                                when { isSel -> pal.gold; hasEv -> pal.gold.copy(alpha = .22f); else -> pal.card },
                                                 RoundedCornerShape(10.dp)
                                             )
                                             .then(if (isToday && !isSel) Modifier.border(1.5.dp, pal.gold, RoundedCornerShape(10.dp)) else Modifier)
                                             .clickable { selected = d },
                                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
                                     ) {
-                                        Text("${HijriEngine.hijri(d, adj).day}", color = if (isSel) Color.Black else pal.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        Text("$hd", color = if (isSel) Color.Black else pal.ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                         Text("${d.dayOfMonth}", color = if (isSel) Color.Black.copy(alpha = .6f) else pal.muted, fontSize = 9.sp)
                                     }
                                 }

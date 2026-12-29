@@ -53,42 +53,10 @@ class Prefs(ctx: Context) {
     var nearOn: Boolean
         get() = p.getBoolean("near_on", true)
         set(v) = p.edit().putBoolean("near_on", v).apply()
-    /* ---- القرآن والختمة ---- */
-    var riwaya: String
-        get() = p.getString("riwaya", "hafs") ?: "hafs"
-        set(v) = p.edit().putString("riwaya", v).apply()
-    var khatmahDays: Int
-        get() = p.getInt("kh_days", 30)
-        set(v) = p.edit().putInt("kh_days", v).apply()
-    var khatmahStart: Long
-        get() = p.getLong("kh_start", 0)
-        set(v) = p.edit().putLong("kh_start", v).apply()
-    var lastPage: Int
-        get() = p.getInt("kh_last", 0)
-        set(v) = p.edit().putInt("kh_last", v).apply()
-    var khatmahCount: Int
-        get() = p.getInt("kh_count", 0)
-        set(v) = p.edit().putInt("kh_count", v).apply()
-    var readerPage: Int
-        get() = p.getInt("reader_page", 1)
-        set(v) = p.edit().putInt("reader_page", v).apply()
-    var wirdOn: Boolean
-        get() = p.getBoolean("wird_on", true)
-        set(v) = p.edit().putBoolean("wird_on", v).apply()
-    var wirdHour: Int
-        get() = p.getInt("wird_hour", 21)
-        set(v) = p.edit().putInt("wird_hour", v).apply()
     /* ---- الخط ---- */
     var fontScale: Float
         get() = p.getFloat("font_scale", 1f)
         set(v) = p.edit().putFloat("font_scale", v).apply()
-    /** سجدات ورش: 13 كما في إصدار المجمع 3.0، أو 11 (عزائم السجود عند المالكية كما في المصاحف المغاربية) */
-    var warshSajda11: Boolean
-        get() = p.getBoolean("warsh_sajda_11", false)
-        set(v) = p.edit().putBoolean("warsh_sajda_11", v).apply()
-    var quranScale: Float
-        get() = p.getFloat("quran_scale", 1f)
-        set(v) = p.edit().putFloat("quran_scale", v).apply()
     /* ---- تذكيرات خاصة ---- */
     var fridayOn: Boolean
         get() = p.getBoolean("fri_on", true)
@@ -239,11 +207,10 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             if (Remind.notif(ctx)) Notifier.show(ctx, 8000 + i, t(n.ar, n.en), t("استعدّ لها بالنية والعمل الصالح.", "Prepare for it with intention and good deeds."))
             cards += t(n.ar, n.en)
         }
-        // صوت أول تذكير في البطاقة
-        val voice = events.firstNotNullOfOrNull { Voice.forEvent(it) }
-            ?: Voice.forSacred(h.month).takeIf { h.day == 1 }
-            ?: personalVoice
-            ?: near.firstOrNull()?.key
+        // أصوات كل التذكيرات في البطاقة، بترتيب ظهورها
+        val voice = (events.mapNotNull { Voice.forEvent(it) } +
+            listOfNotNull(Voice.forSacred(h.month).takeIf { h.day == 1 }, personalVoice) +
+            near.map { it.key }).distinct().joinToString(",").ifEmpty { null }
         if (cards.isNotEmpty() && Remind.card(ctx))
             Overlay.show(ctx, cards.joinToString("\n\n"), listOf(Overlay.Action(t("حسناً", "OK"), primary = true) { }), voice)
         Widgets.updateAll(applicationContext)

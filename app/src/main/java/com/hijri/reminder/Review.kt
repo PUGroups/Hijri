@@ -37,12 +37,24 @@ object Review {
             val count = if (d.count > 1) t("  [العدد: ${d.count}]", "  [count: ${d.count}]") else ""
             out += RItem("morning-$i", RType.MORNING, title, text, t(d.srcAr, d.srcEn) + count)
         }
+        out += RItem("athar-ibn-abbas", RType.HADITH, t("الأشهر الحرم", "Sacred months"), if (Lang.en) "${Content.IBN_ABBAS_AR}\n\n${Content.IBN_ABBAS}" else Content.IBN_ABBAS_AR,
+            t("أثر عن ابن عباس رضي الله عنهما في تفسير التوبة 36", "Narration from Ibn 'Abbas on 9:36"))
+        // نصوص التذكيرات والبطاقات: (المعرّف، العنوان، النص، أين يظهر)
         listOf(
-            "jumua-kahf" to Texts.KAHF, "jumua-salawat" to Texts.SALAWAT, "jumua-hour" to Texts.LAST_HOUR, "ramadan-iftar" to Texts.IFTAR_DUA
-        ).forEach { (id, tx) -> out += RItem(id, RType.HADITH, t("الجمعة ورمضان", "Friday & Ramadan"), if (Lang.en) "${tx.first}\n\n${tx.second}" else tx.first, "") }
-        out += RItem("ramadan-suhoor", RType.HADITH, t("الجمعة ورمضان", "Friday & Ramadan"), "«تَسَحَّرُوا فَإِنَّ فِي السَّحُورِ بَرَكَةً» — متفق عليه: البخاري (1923)، مسلم (1095)", "")
+            Triple("jumua-kahf", Texts.KAHF, t("بطاقة الجمعة وتذكير الكهف", "Friday card, al-Kahf reminder")),
+            Triple("jumua-salawat", Texts.SALAWAT, t("بطاقة الجمعة", "Friday card")),
+            Triple("jumua-hour", Texts.LAST_HOUR, t("بطاقة الجمعة", "Friday card")),
+            Triple("jumua-sadaqah", Texts.SADAQAH, t("تذكير الصدقة يوم الجمعة", "Friday charity reminder")),
+            Triple("ramadan-iftar", Texts.IFTAR_DUA, t("وضع رمضان وتذكير الإفطار", "Ramadan card, iftar reminder")),
+            Triple("ramadan-suhoor", Texts.SUHOOR, t("تذكير السحور", "Suhoor reminder")),
+            Triple("night-nuzul", NUZUL, t("بطاقة أثلاث الليل وتذكير الثلث الأخير", "Night thirds card, last third reminder")),
+            Triple("prayer-on-time", Texts.PRAYER_ON_TIME, t("إشعار «هل أدّيت الصلاة في وقتها؟»", "“Have you prayed on time?” notification")),
+            Triple("badges-consistent", Texts.CONSISTENT, t("صفحة الأوسمة", "Badges page")),
+        ).forEach { (id, tx, where) ->
+            out += RItem(id, RType.HADITH, t("نصوص التذكيرات", "Reminder texts"), if (Lang.en) "${tx.first}\n\n${tx.second}" else tx.first, t("يظهر في: ", "Shown in: ") + where)
+        }
         Content.INFO_AR.forEach { (k, f) ->
-            if (k == "haram") return@forEach
+            if (k == "haram") return@forEach // نصّه آية التوبة 36، وهي في أول القائمة
             val loc = Content.INFO[k] ?: f
             out += RItem("hadith-$k", RType.HADITH, loc.title, if (Lang.en) "${f.hadith}\n\n${loc.hadith}" else f.hadith,
                 t("الفائدة: ", "Benefit: ") + loc.benefit)

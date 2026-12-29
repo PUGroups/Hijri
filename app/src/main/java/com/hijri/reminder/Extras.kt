@@ -198,11 +198,15 @@ fun QiblaTab() {
     val lat = p.lat; val lng = p.lng
     val qibla = remember(lat, lng) { Qibla.bearing(lat, lng).toFloat() }
     val dist = remember(lat, lng) { Qibla.distanceKm(lat, lng) }
-    val heading by rememberHeading(lat, lng)
+    val headingState = rememberHeading(lat, lng)
     val measurer = rememberTextMeasurer()
-    val h = heading
-    val diff = if (h == null) null else ((qibla - h + 540f) % 360f) - 180f
-    val aligned = diff != null && abs(diff) < 4f
+    val ink = pal.ink
+    val labels = remember(ink) {
+        listOf("N" to 0.0, "E" to 90.0, "S" to 180.0, "W" to 270.0).map { (lbl, deg) ->
+            measurer.measure(lbl, TextStyle(color = if (lbl == "N") Color(0xFFD94A4A) else ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)) to deg
+        }
+    }
+    fun diffOf(h: Float?) = if (h == null) null else ((qibla - h + 540f) % 360f) - 180f
 
     LazyColumn {
         item {
@@ -214,6 +218,8 @@ fun QiblaTab() {
                 }
                 Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(12.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
+                        val h = headingState.value
+                        val diff = diffOf(h); val aligned = diff != null && abs(diff) < 4f
                         val c = Offset(size.width / 2, size.height / 2)
                         val r = size.minDimension / 2 * 0.92f
                         val dialRot = -(h ?: 0f)
@@ -226,9 +232,8 @@ fun QiblaTab() {
                                 drawLine(if (long) pal.gold else pal.muted, Offset(c.x + r1 * sin(a).toFloat(), c.y - r1 * cos(a).toFloat()),
                                     Offset(c.x + r * 0.97f * sin(a).toFloat(), c.y - r * 0.97f * cos(a).toFloat()), strokeWidth = if (long) 4f else 2f)
                             }
-                            listOf("N" to 0.0, "E" to 90.0, "S" to 180.0, "W" to 270.0).forEach { (lbl, deg) ->
+                            labels.forEach { (tl, deg) ->
                                 val a = Math.toRadians(deg)
-                                val tl = measurer.measure(lbl, TextStyle(color = if (lbl == "N") Color(0xFFD94A4A) else pal.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold))
                                 val pos = Offset(c.x + r * 0.72f * sin(a).toFloat() - tl.size.width / 2, c.y - r * 0.72f * cos(a).toFloat() - tl.size.height / 2)
                                 drawText(tl, topLeft = pos)
                             }
@@ -246,7 +251,8 @@ fun QiblaTab() {
                         drawCircle(pal.gold, 10f, c)
                     }
                 }
-                Text(
+                QiblaHint(headingState, qibla, ::diffOf)
+Text(
                     when {
                         h == null -> t("لا يوجد حسّاس بوصلة في هاتفك. اتجه ${qibla.roundToInt()}° من الشمال.", "No compass sensor. Face ${qibla.roundToInt()}° from north.")
                         aligned -> t("أنت الآن باتجاه القبلة", "You are facing the Qibla")
@@ -298,4 +304,25 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawKaaba(c: Offset
     drawRect(Color(0xFF8A6A12), Offset(l + .12f * s, c.y + .05f * s), Size(.12f * s, .3f * s), style = Stroke(s * .02f))
     // حواف رفيعة
     drawPath(poly(l, top, m, top, m, bot, l, bot), Color.White.copy(alpha = .12f), style = Stroke(s * .015f))
+}
+
+
+/** نص التوجيه وحده يُعاد رسمه مع تغيّر الحسّاس */
+@Composable
+private fun QiblaHint(heading: State<Float?>, qibla: Float, diffOf: (Float?) -> Float?) {
+    val pal = LocalPal.current
+    val h = heading.value
+    val diff = diffOf(h)
+    val aligned = diff != null && abs(diff) < 4f
+    // تقريب لأقرب درجة حتى لا يتغير النص مع كل اهتزاز بسيط
+    Text(
+        when {
+            h == null -> t("لا يوجد حسّاس بوصلة في هاتفك. اتجه ${qibla.roundToInt()}° من الشمال.", "No compass sensor. Face ${qibla.roundToInt()}° from north.")
+            aligned -> t("أنت الآن باتجاه القبلة", "You are facing the Qibla")
+            diff!! > 0 -> t("استدر يميناً ${diff.roundToInt()}°", "Turn right ${diff.roundToInt()}°")
+            else -> t("استدر يساراً ${(-diff!!).roundToInt()}°", "Turn left ${(-diff!!).roundToInt()}°")
+        },
+        color = if (aligned) pal.gold else pal.ink, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+    )
 }

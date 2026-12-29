@@ -30,10 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
-import androidx.core.content.res.ResourcesCompat
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.DayOfWeek
 import java.time.Duration
@@ -57,7 +54,14 @@ object Texts {
     val IFTAR_DUA = "«ذَهَبَ الظَّمَأُ، وَابْتَلَّتِ الْعُرُوقُ، وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ» — رواه أبو داود (2357)، وحسّنه الألباني" to
         "“The thirst is gone, the veins are moistened, and the reward is confirmed, if Allah wills.” — Abu Dawud 2357; Hasan per al-Albani"
 
-    /** آيات اليوم (سورة، آية) — النص يُؤخذ من مصحف المجمع كما هو */
+    val SUHOOR = "«تَسَحَّرُوا فَإِنَّ فِي السَّحُورِ بَرَكَةً» — متفق عليه: البخاري (1923)، مسلم (1095)" to
+        "“Take suhoor, for in suhoor there is blessing.” — Agreed upon: al-Bukhari 1923, Muslim 1095"
+    val SADAQAH = "«وَالصَّدَقَةُ تُطْفِئُ الْخَطِيئَةَ كَمَا يُطْفِئُ الْمَاءُ النَّارَ» — رواه الترمذي (2616) وقال: حسن صحيح" to
+        "“Charity extinguishes sin as water extinguishes fire.” — at-Tirmidhi 2616 (Hasan Sahih)"
+    val PRAYER_ON_TIME = "سُئل النبي ﷺ: أيّ العمل أحب إلى الله؟ قال: «الصَّلَاةُ عَلَى وَقْتِهَا» — متفق عليه: البخاري (527)، مسلم (85)" to
+        "The Prophet ﷺ was asked which deed is dearest to Allah. He said: “Prayer at its time.” — Agreed upon: al-Bukhari 527, Muslim 85"
+    val CONSISTENT = "«أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ» — متفق عليه: البخاري (6464)، مسلم (783)" to
+        "“The most beloved deeds to Allah are the most consistent, even if small.” — Agreed upon: al-Bukhari 6464, Muslim 783"
 
     fun dayIndex() = LocalDate.now().toEpochDay().toInt()
 }
@@ -128,8 +132,8 @@ object SeasonReminder {
         return when (kind) {
             "kahf" -> t("اليوم يوم الجمعة، لا تنسَ سورة الكهف", "It's Friday — don't forget Surat al-Kahf") to t(Texts.KAHF.first, Texts.KAHF.second)
             "jumua_hour" -> t("اقتربت آخر ساعة من يوم الجمعة", "The last hour of Friday is near") to t("أكثر من الدعاء، فهي ساعة إجابة.", "Make plenty of dua; it is an hour of response.")
-            "sadaqah" -> t("لا تنسَ الصدقة", "Don't forget charity") to t("ولو بشيء يسير، فالصدقة تطفئ الخطيئة.", "Even a little; charity extinguishes sins.")
-            "suhoor" -> t("اقترب وقت السحور", "Suhoor is ending soon") to t("«تَسَحَّرُوا فَإِنَّ فِي السَّحُورِ بَرَكَةً» — متفق عليه", "“Take suhoor, for in suhoor there is blessing.” — Agreed upon")
+            "sadaqah" -> t("لا تنسَ الصدقة ولو بشيء يسير", "Don't forget charity, even a little") to t(Texts.SADAQAH.first, Texts.SADAQAH.second)
+            "suhoor" -> t("اقترب وقت السحور", "Suhoor is ending soon") to t(Texts.SUHOOR.first, Texts.SUHOOR.second)
             "iftar" -> t("حان وقت الإفطار", "It's time to break your fast") to t(Texts.IFTAR_DUA.first, Texts.IFTAR_DUA.second)
             "witr_nights" -> t("الليلة من ليالي الوتر", "Tonight is one of the odd nights") to t("تحرَّ ليلة القدر بالقيام والدعاء.", "Seek Laylat al-Qadr with prayer and dua.")
             "zakat_fitr" -> t("لا تنسَ زكاة الفطر", "Don't forget Zakat al-Fitr") to t("تُخرج قبل صلاة العيد.", "It is given before the Eid prayer.")
@@ -269,11 +273,12 @@ fun RamadanCard() {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = LocalDateTime.now() } }
     val tm = remember(now.toLocalDate()) { Prayer.todayTimes(ctx, now.toLocalDate()) }
+    val tomorrowFajr = remember(now.toLocalDate()) { now.toLocalDate().plusDays(1).atTime(Prayer.todayTimes(ctx, now.toLocalDate().plusDays(1))[0]) }
     val fajr = now.toLocalDate().atTime(tm[0]); val maghrib = now.toLocalDate().atTime(tm[3])
     val (label, target) = when {
         now.isBefore(fajr) -> t("ينتهي السحور بعد", "Suhoor ends in") to fajr
         now.isBefore(maghrib) -> t("الإفطار بعد", "Iftar in") to maghrib
-        else -> t("ينتهي سحور الغد بعد", "Tomorrow's suhoor ends in") to now.toLocalDate().plusDays(1).atTime(Prayer.todayTimes(ctx, now.toLocalDate().plusDays(1))[0])
+        else -> t("ينتهي سحور الغد بعد", "Tomorrow's suhoor ends in") to tomorrowFajr
     }
     val d = Duration.between(now, target)
     var fasted by remember { mutableStateOf(p.fasted(LocalDate.now().toString())) }

@@ -30,27 +30,27 @@ object Overlay {
 
     data class Action(val label: String, val primary: Boolean = false, val run: (Context) -> Unit)
 
-    /** رنّة هادئة و/أو اهتزاز عند ظهور البطاقة، مع احترام الوضع الصامت للهاتف */
-
     /**
      * صوت ظهور البطاقة: 4 صوت ينطق التذكير، 6 ملف من الهاتف.
+     * voice مفتاح واحد أو عدة مفاتيح مفصولة بفاصلة تُنطق بالترتيب (حين تجمع البطاقة أكثر من تذكير).
      * يحترم الوضع الصامت والاهتزاز في الهاتف.
      */
     fun chime(ctx: Context, mode: Int = Prefs(ctx).cardSound, voice: String? = null) {
         val am = ctx.getSystemService(android.media.AudioManager::class.java)
         if (am.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) return
         // الاحتياط: صوت «فائدة اليوم» حين لا يوجد تسجيل خاص بالتذكير
-        val spoken = Voice.res(ctx, voice ?: "benefit_today") ?: Voice.res(ctx, "benefit_today")
-        val src: Any? = when (mode) {
-            6 -> Prefs(ctx).customSound?.let { android.net.Uri.parse(it) } ?: spoken
+        val spoken: List<Any> = (voice ?: "").split(',').filter { it.isNotBlank() }.mapNotNull { Voice.res(ctx, it.trim()) }
+            .distinct().ifEmpty { listOfNotNull(Voice.res(ctx, "benefit_today")) }
+        val src: List<Any> = when (mode) {
+            6 -> Prefs(ctx).customSound?.let { listOf(android.net.Uri.parse(it)) } ?: spoken
             else -> spoken
         }
-        src?.let { playQueue(ctx, listOf(it)) }
+        playQueue(ctx, src)
     }
 
     private var player: android.media.MediaPlayer? = null
 
-    /** تشغيل الأصوات واحداً بعد الآخر (رنّة ثم صوت) */
+    /** تشغيل الأصوات واحداً بعد الآخر */
     private fun playQueue(ctx: Context, queue: List<Any>) {
         if (queue.isEmpty()) return
         runCatching { player?.release() }
