@@ -139,7 +139,7 @@ object SeasonReminder {
             "third2" -> t("دخل الثلث الثاني من الليل", "The second third of the night has begun") to
                 NightThirds.current(ctx).let { n -> t("يبدأ الثلث الأخير الساعة ${hm(n.t3)}.", "The last third begins at ${hm(n.t3)}.") }
             "midnight" -> t("انتصف الليل", "It is the middle of the night") to t("هذا آخر وقت صلاة العشاء المختار.", "This is the end of the preferred time for 'Isha.")
-            "qiyam" -> t("حان وقت قيام الليل", "It's time for the night prayer") to t("الثلث الأخير من الليل وقت نزول الرحمة واستجابة الدعاء.", "The last third of the night is a time when dua is answered.")
+            "qiyam" -> t("حان وقت الثلث الأخير من الليل", "The last third of the night has begun") to t(NUZUL.first, NUZUL.second)
             else -> "" to ""
         }
     }
@@ -441,8 +441,11 @@ fun NightCard() {
             }
         }
         Text(t("منتصف الليل: ${hm(n.midnight)}", "Middle of the night: ${hm(n.midnight)}"), color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-        if (cur == 3) Text(t("«يَنْزِلُ رَبُّنَا تَبَارَكَ وَتَعَالَى كُلَّ لَيْلَةٍ إِلَى السَّمَاءِ الدُّنْيَا حِينَ يَبْقَى ثُلُثُ اللَّيْلِ الآخِرُ» — متفق عليه (البخاري 1145، مسلم 758)",
-            "“Our Lord descends every night to the lowest heaven when the last third of the night remains.” — Bukhari 1145, Muslim 758"),
+        if (cur == 3) Text(t(NUZUL.first, NUZUL.second),
             color = pal.hadith, fontSize = 13.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }
+
+/** حديث النزول كاملاً بمصدره */
+val NUZUL = "«يَنْزِلُ رَبُّنَا تَبَارَكَ وَتَعَالَى كُلَّ لَيْلَةٍ إِلَى السَّمَاءِ الدُّنْيَا حِينَ يَبْقَى ثُلُثُ اللَّيْلِ الآخِرُ، يَقُولُ: مَنْ يَدْعُونِي فَأَسْتَجِيبَ لَهُ، مَنْ يَسْأَلُنِي فَأُعْطِيَهُ، مَنْ يَسْتَغْفِرُنِي فَأَغْفِرَ لَهُ» — متفق عليه (البخاري 1145، مسلم 758)" to
+    "“Our Lord, Blessed and Exalted, descends every night to the lowest heaven when the last third of the night remains, saying: Who will call upon Me, that I may answer him? Who will ask of Me, that I may give him? Who will seek My forgiveness, that I may forgive him?” — Bukhari 1145, Muslim 758"
