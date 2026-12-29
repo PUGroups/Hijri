@@ -180,6 +180,8 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
     var canOverlay by remember { mutableStateOf(Overlay.allowed(ctx)) }
     // يُطلب إذن الظهور فوق التطبيقات في كل فتح للتطبيق ما دام المستخدم اختار البطاقات ولم يمنحه
     var showIntro by remember { mutableStateOf(!Overlay.allowed(ctx) && prefs.reminderStyle != 0) }
+    // تنبيه قيود البطارية: مرة واحدة فقط، وبعد نافذة إذن البطاقات إن ظهرت
+    var showBg by remember { mutableStateOf(!prefs.bgAsked && !Battery.allGood(ctx)) }
     // إذن الإشعارات: يُطلب عند الفتح إن كانت الإشعارات مستعملة (اختياراً أو احتياطاً)
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
@@ -263,6 +265,10 @@ fun App(prefs: Prefs, theme: Int, onTheme: (Int) -> Unit, lang: String, onLang: 
     val party = Rewards.celebrate.value
     if (party.isNotEmpty()) BadgeDialog(party.last(), true, null, celebrate = true) { Rewards.celebrate.value = emptyList() }
 
+    if (showBg && !showIntro) BackgroundIntroDialog(
+        onSettings = { showBg = false; prefs.bgAsked = true; tab = 3 },
+        onLater = { showBg = false; prefs.bgAsked = true }
+    )
     if (showIntro) OverlayIntroDialog(
         onOpen = { showIntro = false; ctx.startActivity(Overlay.permissionIntent(ctx)) },
         onLater = { showIntro = false }
@@ -451,6 +457,7 @@ fun SettingsTab(
         if (it) ReminderWorker.testNow(ctx)
     }
     LazyColumn {
+        item { BackgroundSettings() }
         /* ---- شريط الذكر فوق التطبيقات ---- */
         item {
             SectionTitle(Icons.Filled.AutoAwesome, t("البطاقات فوق التطبيقات", "Cards over apps"))
@@ -894,7 +901,7 @@ fun ReviewTab() {
         item {
             Box2 {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.FactCheck, null, tint = pal.gold, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+                    Icon(Icons.AutoMirrored.Filled.FactCheck, null, tint = pal.gold, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
                     Text(t("مراجعة الآيات والأحاديث والأذكار", "Review verses, hadith and adhkar"), color = pal.gold, fontWeight = FontWeight.Bold)
                 }
                 Text(t("راجع كل نص مع مصدره. إن وجدت خطأ في النص أو المصدر أو الترجمة أو الدرجة فأبلغنا.",
@@ -966,7 +973,7 @@ fun ReportDialog(item: RItem?, onClose: () -> Unit) {
         },
         confirmButton = {
             Button(onClick = { Review.report(ctx, item, kind, note); onClose() }, enabled = note.isNotBlank()) {
-                IconLabel(Icons.Filled.Send, t("إرسال", "Send"))
+                IconLabel(Icons.AutoMirrored.Filled.Send, t("إرسال", "Send"))
             }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(t("إلغاء", "Cancel"), color = pal.muted) } }

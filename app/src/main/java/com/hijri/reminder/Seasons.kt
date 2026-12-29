@@ -88,6 +88,8 @@ object NightThirds {
 /* ---------- تذكيرات الجمعة ورمضان وقيام الليل والصدقة والقضاء ---------- */
 object SeasonReminder {
     data class Slot(val at: LocalDateTime, val kind: String)
+    /** كل أنواع هذه التذكيرات: رقم إشعار ثابت لكل نوع حتى لا يحلّ أحدها محل الآخر */
+    val KINDS = listOf("kahf", "jumua_hour", "sadaqah", "suhoor", "iftar", "witr_nights", "zakat_fitr", "qada", "third1", "third2", "midnight", "qiyam")
 
     private fun slots(ctx: Context, date: LocalDate): List<Slot> {
         val p = Prefs(ctx); val tm = Prayer.todayTimes(ctx, date); val h = HijriEngine.hijri(date, p.adj)
@@ -119,8 +121,11 @@ object SeasonReminder {
         val base = PendingIntent.getBroadcast(ctx, 900, Intent(ctx, SeasonReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         am.cancel(base)
         val now = LocalDateTime.now()
-        val next = (0..2).flatMap { slots(ctx, now.toLocalDate().plusDays(it.toLong())) }.filter { it.at.isAfter(now) }.minByOrNull { it.at } ?: return
-        val pi = PendingIntent.getBroadcast(ctx, 900, Intent(ctx, SeasonReceiver::class.java).putExtra("kind", next.kind),
+        val all = (0..2).flatMap { slots(ctx, now.toLocalDate().plusDays(it.toLong())) }.filter { it.at.isAfter(now) }
+        val next = all.minByOrNull { it.at } ?: return
+        // التذكيرات التي تقع في الدقيقة نفسها تُرسل معاً حتى لا يضيع أحدها
+        val kinds = all.filter { it.at.withSecond(0).withNano(0) == next.at.withSecond(0).withNano(0) }.map { it.kind }.distinct().joinToString(",")
+        val pi = PendingIntent.getBroadcast(ctx, 900, Intent(ctx, SeasonReceiver::class.java).putExtra("kind", kinds),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val ms = next.at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         if (android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
@@ -152,11 +157,10 @@ object SeasonReminder {
 class SeasonReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         Lang.load(Prefs(c))
-        val kind = i.getStringExtra("kind")
-        if (kind != null) {
+        (i.getStringExtra("kind") ?: "").split(',').filter { it.isNotBlank() }.forEach { kind ->
             val (title, body) = SeasonReminder.text(c, kind)
             if (title.isNotEmpty()) {
-                if (Remind.notif(c)) Notifier.show(c, 9100 + kind.hashCode() % 50, title, body)
+                if (Remind.notif(c)) Notifier.show(c, 9100 + SeasonReminder.KINDS.indexOf(kind).coerceAtLeast(0), title, body)
                 if (Remind.card(c)) Overlay.show(c, "$title\n$body", listOf(Overlay.Action(t("حسناً", "OK"), primary = true) { }), voice = kind)
             }
         }

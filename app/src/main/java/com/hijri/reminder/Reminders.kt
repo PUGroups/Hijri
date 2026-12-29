@@ -53,6 +53,9 @@ class Prefs(ctx: Context) {
     var nearOn: Boolean
         get() = p.getBoolean("near_on", true)
         set(v) = p.edit().putBoolean("near_on", v).apply()
+    var bgAsked: Boolean
+        get() = p.getBoolean("bg_asked", false)
+        set(v) = p.edit().putBoolean("bg_asked", v).apply()
     /* ---- الخط ---- */
     var fontScale: Float
         get() = p.getFloat("font_scale", 1f)

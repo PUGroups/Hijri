@@ -11,7 +11,7 @@ import java.util.Locale
 object Lang {
     @Volatile var en = false
     fun load(p: Prefs) { en = p.lang == "en" }
-    val locale: Locale get() = if (en) Locale.ENGLISH else Locale("ar")
+    val locale: Locale get() = if (en) Locale.ENGLISH else Locale.forLanguageTag("ar")
 }
 fun t(ar: String, en: String) = if (Lang.en) en else ar
 

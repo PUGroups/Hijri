@@ -70,13 +70,35 @@ object Overlay {
         }.onFailure { playQueue(ctx, queue.drop(1)) }
     }
 
-    fun show(ctx: Context, text: String, actions: List<Action> = emptyList(), voice: String? = null) {
+    private data class Pending(val text: String, val actions: List<Action>, val voice: String?)
+    private val pending = ArrayDeque<Pending>()
+
+    /**
+     * عرض بطاقة. إن كانت بطاقة أخرى ظاهرة تُحفظ الجديدة وتظهر بعد إغلاق الحالية،
+     * فلا يُمحى سؤال الصلاة مثلاً ولا ينقطع صوته بتذكير آخر وصل في الوقت نفسه.
+     * waitIfBusy=false للبطاقات الدورية (الأذكار) فتُترك إن كانت بطاقة أخرى ظاهرة.
+     */
+    fun show(ctx: Context, text: String, actions: List<Action> = emptyList(), voice: String? = null, waitIfBusy: Boolean = true) {
         val app = ctx.applicationContext
         if (!allowed(app)) return
-        chime(app, voice = voice)
         Handler(Looper.getMainLooper()).post {
+            if (current != null) {
+                if (waitIfBusy && pending.none { it.text == text } && pending.size < 6) pending.addLast(Pending(text, actions, voice))
+                return@post
+            }
+            showNow(app, text, actions, voice)
+        }
+    }
+
+    private fun showNext(app: Context) {
+        val next = pending.removeFirstOrNull() ?: return
+        Handler(Looper.getMainLooper()).postDelayed({ if (current == null) showNow(app, next.text, next.actions, next.voice) else pending.addFirst(next) }, 700)
+    }
+
+    private fun showNow(app: Context, text: String, actions: List<Action>, voice: String?) {
+        chime(app, voice = voice)
+        run {
             val wm = app.getSystemService(WindowManager::class.java)
-            current?.let { runCatching { wm.removeView(it) } }
             val dp = app.resources.displayMetrics.density
 
             val tv = TextView(app).apply {
@@ -115,7 +137,7 @@ object Overlay {
 
             fun remove() {
                 if (box.isAttachedToWindow) runCatching { wm.removeView(box) }
-                if (current === box) current = null
+                if (current === box) { current = null; showNext(app) }
             }
             fun dismiss() { box.animate().alpha(0f).translationY(-20 * dp).setDuration(200).withEndAction { remove() } }
             tv.setOnClickListener { dismiss() }
@@ -186,7 +208,7 @@ object DhikrText {
 class DhikrWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val text = DhikrText.compose(applicationContext)
-        Overlay.show(applicationContext, text, voice = DhikrText.lastVoice)
+        Overlay.show(applicationContext, text, voice = DhikrText.lastVoice, waitIfBusy = false)
         return Result.success()
     }
 
